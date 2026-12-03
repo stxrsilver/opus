@@ -157,7 +157,7 @@
 
       const GH_USER = "stxrsilver";
       const GH_REPO = "opus";
-      const repoUrl = "https://github.com" + GH_USER + "/" + GH_REPO;
+      const repoUrl = "https://github.com/stxrsilver/opus"
       const apiHost = ["api", "github", "com"].join(".");
       const apiUrl = "https://" + apiHost + "/repos/" + GH_USER + "/" + GH_REPO + "/commits/main";
 
@@ -1418,60 +1418,6 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         files.forEach(appendImageFileToNote);
       }
 
-
-      function clearImgSelection() {
-        if (activeImgEl) activeImgEl.classList.remove("img-selected");
-        if (imgGripEl) { imgGripEl.remove(); imgGripEl = null; }
-        activeImgEl = null;
-      }
-
-      function positionImgGrip() {
-        if (!activeImgEl || !imgGripEl) return;
-        const r = activeImgEl.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) { clearImgSelection(); return; }
-        imgGripEl.style.left = (r.right - 7) + "px";
-        imgGripEl.style.top = (r.bottom - 7) + "px";
-      }
-
-      document.addEventListener("click", (e) => {
-        const editor = document.getElementById("note-editor");
-        if (editor && editor.contains(e.target) && e.target.tagName === "IMG") {
-          clearImgSelection();
-          activeImgEl = e.target;
-          activeImgEl.classList.add("img-selected");
-          imgGripEl = document.createElement("div");
-          imgGripEl.className = "img-resize-grip";
-          document.body.appendChild(imgGripEl);
-          positionImgGrip();
-
-          imgGripEl.onmousedown = (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            const startX = ev.clientX;
-            const startW = activeImgEl.getBoundingClientRect().width;
-            const maxW = editor.clientWidth - 36;
-
-            const onMove = (mv) => {
-              const nextW = Math.max(60, Math.min(maxW, Math.round(startW + (mv.clientX - startX))));
-              activeImgEl.style.width = nextW + "px";
-              activeImgEl.style.height = "auto";
-              positionImgGrip();
-            };
-
-            const onUp = () => {
-              window.removeEventListener("mousemove", onMove);
-              window.removeEventListener("mouseup", onUp);
-              if (editor) updateNoteBody(editor.innerHTML);
-            };
-
-            window.addEventListener("mousemove", onMove);
-            window.addEventListener("mouseup", onUp);
-          };
-        } else if (!e.target.classList.contains("img-resize-grip")) {
-          clearImgSelection();
-        }
-      });
-
       window.addEventListener("scroll", positionImgGrip, true);
       window.addEventListener("resize", positionImgGrip);
       function showWelcomeStorageModal() {
@@ -1481,21 +1427,22 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         const supportsFs = typeof window.showSaveFilePicker === "function";
         const wrap = document.createElement("div");
         wrap.id = "opus-welcome-modal";
-        wrap.className = "modal-backdrop";
+        wrap.className = "modal-bg";
         wrap.style.zIndex = "99999";
+        wrap.style.alignItems = "center";
         wrap.innerHTML = `
-          <div class="modal-card" style="width:min(480px, 94vw);padding:22px;display:flex;flex-direction:column;gap:14px;">
+          <div class="modal-card" style="max-width:480px;display:flex;flex-direction:column;gap:14px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <h2 style="font-size:17px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">Локальная база OPUS</h2>
-              <button class="icon-btn" style="width:30px;height:30px;" onclick="dismissWelcomeModal()">${icon("x", 15)}</button>
+              <h2 style="font-size:16px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">Локальная база OPUS</h2>
+              <button class="btn" style="height:28px;padding:0 10px;" onclick="dismissWelcomeModal()">✕</button>
             </div>
             <p style="font-size:13px;line-height:1.5;color:var(--muted);">
-              Сейчас данные хранятся только в кэше браузера. Чтобы не потерять списки и заметки при его очистке, привяжите локальный <strong style="color:var(--fg);">.json</strong> файл на устройстве.
+              Сейчас данные сохраняются только в кэш браузера. Чтобы не потерять списки и заметки при очистке истории, привяжите локальный <strong style="color:var(--fg);">.json</strong> файл на устройстве.
             </p>
-            <div style="padding:10px 12px;border-radius:6px;background:var(--surface);border:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--muted);">
+            <div style="padding:10px 12px;border-radius:6px;background:var(--bg);border:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--muted);">
               ${supportsFs
-                ? `💡 Прямая автозапись в файл на диске работает в браузерах на базе <strong style="color:var(--fg);">Chromium</strong> (Chrome, Edge, Яндекс, Opera, Brave).`
-                : `⚠️ Ваш браузер (на базе <strong style="color:var(--fg);">Firefox / Safari</strong>) не поддерживает прямую запись в локальные файлы. Для автосохранения в <strong style="color:var(--fg);">.json</strong> откройте OPUS в <strong style="color:var(--accent);">Chrome, Edge, Яндекс или Brave</strong>, либо используйте ручной бэкап ниже.`
+                ? `Прямая автозапись на диск работает в браузерах на базе <strong style="color:var(--fg);">Chromium</strong> (Chrome, Edge, Яндекс, Opera, Brave).`
+                : `Ваш браузер (<strong style="color:var(--fg);">Firefox / Safari</strong>) не поддерживает прямую автозапись в локальные файлы. Для работы с диском откройте OPUS в <strong style="color:var(--accent);">Chrome, Edge, Яндекс или Brave</strong>, либо используйте ручной бэкап ниже.`
               }
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px;">
@@ -1503,22 +1450,21 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
                 <button class="btn primary" style="height:36px;justify-content:center;" onclick="dismissWelcomeModal();createFileOnPC();">Создать новый файл на ПК</button>
                 <button class="btn" style="height:36px;justify-content:center;" onclick="dismissWelcomeModal();openFileFromPC();">Открыть существующий .json файл</button>
               ` : `
-                <button class="btn primary" style="height:36px;justify-content:center;" onclick="dismissWelcomeModal();document.getElementById('backup-import-in')?.click();">Загрузить резервную копию (.json)</button>
+                <button class="btn primary" style="height:36px;justify-content:center;" onclick="document.getElementById('welcome-backup-in').click();">Загрузить резервную копию (.json)</button>
                 <button class="btn" style="height:36px;justify-content:center;" onclick="dismissWelcomeModal();downloadJsonBackup();">Скачать текущий бэкап (.json)</button>
+                <input id="welcome-backup-in" type="file" accept=".json,application/json" style="display:none;" onchange="importJsonFromInput(this.files);dismissWelcomeModal();" />
               `}
-              <button class="btn" style="height:34px;justify-content:center;color:var(--muted);border-color:transparent;" onclick="dismissWelcomeModal();">Продолжить пока в браузере</button>
+              <button class="btn" style="height:34px;justify-content:center;border-color:transparent;" onclick="dismissWelcomeModal();">Продолжить пока в браузере</button>
             </div>
           </div>
         `;
         document.body.appendChild(wrap);
       }
 
-
       function dismissWelcomeModal() {
         sessionStorage.setItem("opus-welcome-dismissed", "1");
         document.getElementById("opus-welcome-modal")?.remove();
       }
-      setTimeout(showWelcomeStorageModal, 600);
 
       function openSettingsModal() {
         closePortals();
@@ -1598,6 +1544,7 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
           } catch { state.fsStatus = "needs_permission"; }
         }
         render();
+        showWelcomeStorageModal();
       })();
             let activeImgEl = null;
       let imgGripEl = null;
