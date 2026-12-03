@@ -151,9 +151,15 @@
   <body>
     <div id="app"></div>
     <script>
-      const APP_META = { version: "v1.2", author: "stxrsilver", repo: "https://github.com" };
+      const GH_USER = "stxrsilver";
+      const GH_REPO = "opus";
+      const APP_META = {
+        version: "v1.2",
+        author: GH_USER,
+        repo: ["https://github.com", GH_USER, GH_REPO].join("/")
+      };
 
-      fetch("https://github.com")
+      fetch(["https://github.com", GH_USER, GH_REPO, "commits/main"].join("/"))
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data?.sha) return;
@@ -166,6 +172,7 @@
           if (badge) badge.textContent = `${APP_META.author} · ${APP_META.version}`;
         })
         .catch(() => {});
+
         
       const SHEETS = [
         { id: "games", label: "Игры", hint: "Платформа, часы, прогресс" },
