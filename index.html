@@ -667,7 +667,7 @@
       }
 
       function persistAll() {
-              const now = Date.now();
+        const now = Date.now();
         localStorage.setItem("opus-updated-at", String(now));
         localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
         localStorage.setItem("polka-settings-v1", JSON.stringify(state.settings));
@@ -680,11 +680,7 @@
         }
 
         if (state.fsHandle && state.fsStatus === "connected") {
-        localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
-        localStorage.setItem("polka-settings-v1", JSON.stringify(state.settings));
-        localStorage.setItem("polka-mode", state.mode);
 
-        if (state.fsHandle && state.fsStatus === "connected") {
           clearTimeout(saveTimer);
           saveTimer = setTimeout(async () => {
             try {
