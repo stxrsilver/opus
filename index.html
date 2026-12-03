@@ -1792,13 +1792,15 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
           }
         });
 
-     let lastTickTime = 0;
-     function tick(now) {
-       requestAnimationFrame(tick);
-       if (!lastTickTime) lastTickTime = now;
-       const elapsed = now - lastTickTime;
-       if (elapsed < 14) return;
-       lastTickTime = now - (elapsed % 16.66);
+        let lastTickTime = 0, accTime = 0;
+        function tick(now) {
+          requestAnimationFrame(tick);
+          if (!lastTickTime) { lastTickTime = now; return; }
+          accTime += Math.min(100, now - lastTickTime);
+          lastTickTime = now;
+          if (accTime < 16.66) return;
+          accTime -= 16.66;
+          if (accTime > 33) accTime = 0;
 
 
           const cv = document.getElementById("dino-canvas");
