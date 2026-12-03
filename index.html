@@ -343,6 +343,7 @@
         series: [
           { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
           { key: "status", label: "Статус", type: "status", w: 130 },
+          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GENRES },
           { key: "service", label: "Где", type: "text", w: 130, sug: SERVICES },
           { key: "seasons", label: "Сезоны", type: "number", w: 80 },
           { key: "episodes", label: "Серий", type: "number", w: 80 },
@@ -364,6 +365,7 @@
           { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
           { key: "status", label: "Статус", type: "status", w: 130 },
           { key: "kind", label: "Вид", type: "text", w: 120, sug: KINDS },
+          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GENRES },
           { key: "length", label: "Объём", type: "text", w: 130, ph: "12 ч, 300 стр." },
           { key: "progress", label: "Прогресс", type: "text", w: 150, ph: "глава 4, серия 7" },
           ...TAIL_COLS
@@ -1149,13 +1151,16 @@
           const w = state.journal.colWidths?.[`${s}:${c.key}`] || c.w || 130;
           const isSorted = state.sort?.key === c.key;
           const arrow = isSorted ? (state.sort.dir === "asc" ? " ↑" : " ↓") : "";
-          return `<th style="width:${w}px;min-width:${w}px;max-width:${w}px;${c.key === "title" ? "left:52px;" : ""}" class="${c.key === "title" ? "pin-title" : ""}">
+          const canDrag = c.key !== "title";
+          const dragAttrs = canDrag ? `draggable="true" ondragstart="onColDragStart(event,'${c.key}')" ondragover="onColDragOver(event,'${c.key}')" ondragleave="onColDragLeave(event)" ondrop="onColDrop(event,'${c.key}')" ondragend="onColDragEnd(event)"` : "";
+          return `<th ${dragAttrs} style="width:${w}px;min-width:${w}px;max-width:${w}px;${c.key === "title" ? "left:52px;" : "cursor:grab;"}" class="${c.key === "title" ? "pin-title" : ""}">
             <button style="width:100%;height:100%;padding:0 10px;text-align:left;display:flex;align-items:center;" onclick="toggleSort('${c.key}')">
               <span class="truncate">${esc(c.label)}${arrow}</span>
             </button>
             <div class="resizer-x" onmousedown="startColResize(event, '${c.key}', ${w})"></div>
           </th>`;
         }).join("");
+
 
         const tbodyHtml = visRows.map((r, idx) => {
           const muted = r.status === "done" || r.status === "dropped";
@@ -1534,6 +1539,46 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         persistAll();
         toast("Строка удалена");
         render();
+      }
+
+            let draggedColKey = null;
+
+      function onColDragStart(e, key) {
+        draggedColKey = key;
+        e.dataTransfer.effectAllowed = "move";
+        e.currentTarget.style.opacity = "0.45";
+      }
+
+      function onColDragOver(e, targetKey) {
+        if (!draggedColKey || draggedColKey === targetKey || targetKey === "title") return;
+        e.preventDefault();
+        e.currentTarget.style.boxShadow = "inset 3px 0 0 var(--accent)";
+      }
+
+      function onColDragLeave(e) {
+        e.currentTarget.style.boxShadow = "";
+      }
+
+      function onColDrop(e, targetKey) {
+        e.preventDefault();
+        e.currentTarget.style.boxShadow = "";
+        if (!draggedColKey || draggedColKey === targetKey || targetKey === "title") return;
+        const s = state.journal.active;
+        const cols = [...getActiveCols()];
+        const fromIdx = cols.findIndex((c) => c.key === draggedColKey);
+        const toIdx = cols.findIndex((c) => c.key === targetKey);
+        if (fromIdx < 0 || toIdx < 0) return;
+        const [moved] = cols.splice(fromIdx, 1);
+        cols.splice(toIdx, 0, moved);
+        state.journal.layouts[s] = cols;
+        draggedColKey = null;
+        persistAll();
+        render();
+      }
+
+      function onColDragEnd(e) {
+        draggedColKey = null;
+        e.currentTarget.style.opacity = "";
       }
 
       function startColResize(e, colKey, startW) {
