@@ -667,6 +667,19 @@
       }
 
       function persistAll() {
+              const now = Date.now();
+        localStorage.setItem("opus-updated-at", String(now));
+        localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
+        localStorage.setItem("polka-settings-v1", JSON.stringify(state.settings));
+        localStorage.setItem("polka-mode", state.mode);
+
+        const gCfg = getGistCfg();
+        if (gCfg.token && gCfg.id) {
+          clearTimeout(gistTimer);
+          gistTimer = setTimeout(pushToGist, 1500);
+        }
+
+        if (state.fsHandle && state.fsStatus === "connected") {
         localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
         localStorage.setItem("polka-settings-v1", JSON.stringify(state.settings));
         localStorage.setItem("polka-mode", state.mode);
@@ -826,6 +839,162 @@
           toast("Ошибка чтения JSON-файла.");
         }
       }
+      let gistTimer = null;
+
+      function getGistCfg() {
+        return {
+          token: (localStorage.getItem("opus-gist-token") || "").trim(),
+          id: (localStorage.getItem("opus-gist-id") || "").trim()
+        };
+      }
+
+      function getGistEndpoint(id = "") {
+        const u = new URL("https://" + apiHost);
+        u.pathname = id ? "/gists/" + id : "/gists";
+        return u.toString();
+      }
+
+      async function pushToGist() {
+        const { token, id } = getGistCfg();
+        if (!token || !id) return;
+        const updatedAt = Number(localStorage.getItem("opus-updated-at") || Date.now());
+        const content = JSON.stringify({
+          app: "OPUS",
+          version: 2,
+          updatedAt,
+          journal: state.journal,
+          settings: state.settings,
+          notes: state.notes
+        }, null, 2);
+
+        try {
+          await fetch(getGistEndpoint(id), {
+            method: "PATCH",
+            headers: {
+              Authorization: "Bearer " + token,
+              Accept: "application/vnd.github+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              files: { "OPUS-data.json": { content } }
+            })
+          });
+        } catch {}
+      }
+
+      async function pullFromGist(manual = false) {
+        const { token, id } = getGistCfg();
+        if (!token || !id) return;
+        try {
+          const res = await fetch(getGistEndpoint(id), {
+            headers: {
+              Authorization: "Bearer " + token,
+              Accept: "application/vnd.github+json"
+            },
+            cache: "no-store"
+          });
+          if (!res.ok) {
+            if (manual) toast("Ошибка доступа к облаку (" + res.status + ")");
+            return;
+          }
+          const gist = await res.json();
+          const raw = gist.files?.["OPUS-data.json"]?.content;
+          if (!raw) return;
+
+          const data = JSON.parse(raw);
+          const remoteTs = Number(data.updatedAt || 0);
+          const localTs = Number(localStorage.getItem("opus-updated-at") || 0);
+
+          if (!manual && remoteTs <= localTs) return;
+
+          if (data.journal?.sheets) {
+            state.journal = {
+              active: state.journal.active || data.journal.active || "games",
+              colWidths: data.journal.colWidths || {},
+              rowHeights: data.journal.rowHeights || {},
+              layouts: data.journal.layouts || {},
+              sheets: data.journal.sheets
+            };
+          }
+          if (data.settings) {
+            state.settings = { ...state.settings, ...data.settings };
+            applyTheme(state.settings);
+          }
+          if (Array.isArray(data.notes)) {
+            state.notes = data.notes;
+            for (const n of data.notes) await dbNotePut(n);
+            if (!state.notes.some((n) => n.id === state.activeNoteId)) {
+              state.activeNoteId = state.notes[0]?.id || null;
+            }
+          }
+
+          localStorage.setItem("opus-updated-at", String(remoteTs || Date.now()));
+          localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
+          localStorage.setItem("polka-settings-v1", JSON.stringify(state.settings));
+          render();
+          toast(manual ? "База загружена из облака" : "Синхронизировано с облаком");
+        } catch {
+          if (manual) toast("Не удалось связаться с облаком");
+        }
+      }
+
+      async function connectGistCloud() {
+        const token = (document.getElementById("gist-token-in")?.value || "").trim();
+        let id = (document.getElementById("gist-id-in")?.value || "").trim();
+        if (!token) return toast("Вставьте токен");
+
+        localStorage.setItem("opus-gist-token", token);
+
+        if (id) {
+          localStorage.setItem("opus-gist-id", id);
+          await pullFromGist(true);
+          openSettingsModal();
+          return;
+        }
+
+        try {
+          toast("Создаём облачную базу...");
+          const now = Date.now();
+          const content = JSON.stringify({
+            app: "OPUS",
+            version: 2,
+            updatedAt: now,
+            journal: state.journal,
+            settings: state.settings,
+            notes: state.notes
+          }, null, 2);
+
+          const res = await fetch(getGistEndpoint(), {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + token,
+              Accept: "application/vnd.github+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              description: "OPUS Personal Backlog & Notes",
+              public: false,
+              files: { "OPUS-data.json": { content } }
+            })
+          });
+
+          if (!res.ok) return toast("Ошибка токена (" + res.status + "). Проверьте право gist.");
+          const created = await res.json();
+          localStorage.setItem("opus-gist-id", created.id);
+          localStorage.setItem("opus-updated-at", String(now));
+          toast("Облачная база создана! ID: " + created.id);
+          openSettingsModal();
+        } catch {
+          toast("Ошибка сети при создании Gist");
+        }
+      }
+
+      function disconnectGistCloud() {
+        localStorage.removeItem("opus-gist-token");
+        localStorage.removeItem("opus-gist-id");
+        toast("Облачная синхронизация отключена");
+        openSettingsModal();
+      }
 
             let lastKnownFileTime = 0;
 
@@ -857,9 +1026,9 @@
         } catch {}
       }
 
-      window.addEventListener("focus", syncFromDiskIfChanged);
+      window.addEventListener("focus", () => { syncFromDiskIfChanged(); pullFromGist(false); });
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") syncFromDiskIfChanged();
+        if (document.visibilityState === "visible") { syncFromDiskIfChanged(); pullFromGist(false); }
       });
 
       function getActiveCols() {
@@ -1645,8 +1814,10 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
           } catch { state.fsStatus = "needs_permission"; }
         }
         render();
+        await pullFromGist(false);
         showWelcomeStorageModal();
       })();
+
             let activeImgEl = null;
       let imgGripEl = null;
 
