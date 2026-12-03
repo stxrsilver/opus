@@ -1758,6 +1758,22 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
                 <input id="backup-import-in" type="file" accept=".json,application/json" style="display:none;" onchange="importJsonFromInput(this.files);closePortals();" />
               </div>
             </div>
+                        <div style="padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <span style="font-size:13px;font-weight:600;">Облачная синхронизация (GitHub Gist)</span>
+                ${getGistCfg().id ? `<span style="font-size:11px;color:#34d399;">● Активна</span>` : ""}
+              </div>
+              <p style="font-size:12px;color:var(--muted);margin-bottom:8px;">Синхронизирует базу между ПК и телефоном. Нужен токен GitHub с правом <b>gist</b>.</p>
+              <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
+                <input id="gist-token-in" type="password" class="input-box" style="height:32px;font-size:12px;" value="${esc(getGistCfg().token)}" placeholder="GitHub Token (ghp_...)" />
+                <input id="gist-id-in" class="input-box" style="height:32px;font-size:12px;" value="${esc(getGistCfg().id)}" placeholder="Gist ID (оставьте пустым при первом создании)" />
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn primary" style="height:32px;font-size:12px;" onclick="connectGistCloud()">${getGistCfg().id ? "Синхронизировать" : "Создать / Подключить"}</button>
+                ${getGistCfg().id ? `<button class="btn" style="height:32px;font-size:12px;" onclick="pullFromGist(true)">Скачать из облака</button><button class="btn" style="height:32px;font-size:12px;" onclick="disconnectGistCloud()">Отключить</button>` : ""}
+              </div>
+            </div>
+
             <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Позиция блока статистики</div>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px;">
               ${[["left","Слева"],["center","По центру"],["right","Справа"]].map(([id,lbl]) => `<button class="btn ${state.settings.statsAlign===id?"active":""}" style="height:34px;justify-content:center;" onclick="state.settings.statsAlign='${id}';persistAll();render();openSettingsModal();">${lbl}</button>`).join("")}
