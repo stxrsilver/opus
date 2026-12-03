@@ -151,21 +151,23 @@
   <body>
     <div id="app"></div>
     <script>
+           if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()));
+      }
+
       const GH_USER = "stxrsilver";
       const GH_REPO = "opus";
-      const repoUrl = new URL("https://github.com");
-      repoUrl.pathname = "/" + GH_USER + "/" + GH_REPO;
-
-      const apiUrl = new URL("https://github.com");
-      apiUrl.pathname = "/repos/" + GH_USER + "/" + GH_REPO + "/commits/main";
+      const repoUrl = "https://github.com" + GH_USER + "/" + GH_REPO;
+      const apiHost = ["api", "github", "com"].join(".");
+      const apiUrl = "https://" + apiHost + "/repos/" + GH_USER + "/" + GH_REPO + "/commits/main";
 
       const APP_META = {
-        version: "v1.2",
+        version: "v1.3",
         author: GH_USER,
-        repo: repoUrl.toString()
+        repo: repoUrl
       };
 
-      fetch(apiUrl.toString())
+      fetch(apiUrl)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data?.sha) return;
@@ -180,7 +182,6 @@
         .catch(() => {});
 
 
-        
       const SHEETS = [
         { id: "games", label: "Игры", hint: "Платформа, часы, прогресс" },
         { id: "series", label: "Сериалы", hint: "Сезоны, серии, где смотреть" },
@@ -722,25 +723,6 @@
         } catch {
           toast("Ошибка чтения JSON-файла.");
         }
-      }
-
-      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-        const swCode = `
-          const CACHE = "opus-offline-v1";
-          self.addEventListener("install", (e) => {
-            e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"])));
-            self.skipWaiting();
-          });
-          self.addEventListener("fetch", (e) => {
-            e.respondWith(fetch(e.request).then((res) => {
-              const copy = res.clone();
-              caches.open(CACHE).then((c) => c.put(e.request, copy));
-              return res;
-            }).catch(() => caches.match(e.request)));
-          });
-        `;
-        const swUrl = URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }));
-        navigator.serviceWorker.register(swUrl).catch(() => {});
       }
 
             let lastKnownFileTime = 0;
@@ -1500,6 +1482,8 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         const wrap = document.createElement("div");
         wrap.id = "opus-welcome-modal";
         wrap.className = "modal-backdrop";
+        wrap.className = "modal-backdrop";
+        wrap.style.zIndex = "99999";
         wrap.innerHTML = `
           <div class="modal-card" style="width:min(460px, 94vw);padding:22px;display:flex;flex-direction:column;gap:14px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
