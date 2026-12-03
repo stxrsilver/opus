@@ -309,16 +309,10 @@
 
       const PLATFORMS = ["PC", "Steam", "PS5", "PS4", "Xbox", "Switch", "GOG", "Epic Games", "iOS", "Android", "пиратим."];
       const SERVICES = ["Кинопоиск", "Netflix", "Okko", "Wink", "Amediateka", "Apple TV", "YouTube", "Иви", "Кино", "VK Видео", "пиратим."];
-      const GENRES = [
-        "Экшн-RPG", "RPG с открытым миром", "Пошаговая RPG", "JRPG", "RPG",
-        "Шутер от первого лица (FPS)", "Шутер от третьего лица (TPS)", "Тактический шутер",
-        "RTS", "Пошаговая стратегия (TBS)", "4X-стратегия", "Стратегия",
-        "Roguelike", "Roguelite", "Метроидвания", "Соулслайк",
-        "Симулятор", "Хоррор", "Визуальная новелла", "Платформер",
-        "Выживание (Survival)", "Песочница (Sandbox)", "Квест / Адвенчура",
-        "Головоломка", "Драма", "Триллер", "Комедия", "Фантастика", "Детектив", "Боевик", "Приключения", "Криминал", "Документальный",
-        "Философия", "Сёнен", "Повседневность", "Романтика", "Новелла", "Комикс", "Биография", "Исекай", "Психологический", "Спорт (фу)"
-      ];
+      const GAME_GENRES = "Экшн-RPG,RPG с открытым миром,Пошаговая RPG,JRPG,RPG,Шутер (FPS),Шутер (TPS),Тактический шутер,RTS,Пошаговая стратегия,4X-стратегия,Roguelike,Roguelite,Метроидвания,Соулслайк,Симулятор,Хоррор,Визуальная новелла,Платформер,Выживание,Песочница,Квест / Адвенчура,Головоломка,Файтинг,Гонки".split(",");
+      const SCREEN_GENRES = "Драма,Триллер,Комедия,Фантастика,Детектив,Боевик,Фэнтези,Приключения,Криминал,Ужасы,Мелодрама,Мистика,Киберпанк,Постапокалипсис,Исторический,Биография,Документальный,Сёнэн,Сэйнэн,Исэкай,Повседневность,Психологический,Спорт".split(",");
+      const BOOK_GENRES = "Фантастика,Фэнтези,Научпоп,Философия,Психология,Классика,Детектив,Триллер,Роман,Новелла,Комикс,Манга,Биография,История,Бизнес,Поэзия,Сёнэн,Сэйнэн,Исэкай,Повседневность".split(",");
+      const GENRES = [...GAME_GENRES, ...SCREEN_GENRES, ...BOOK_GENRES];
       const KINDS = ["Книга", "Подкаст", "Аниме", "Манга", "Комикс", "Спектакль", "Видео", "Курс"];
 
       const TAIL_COLS = [
@@ -335,7 +329,7 @@
           { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
           { key: "status", label: "Статус", type: "status", w: 130 },
           { key: "platform", label: "Платформа", type: "text", w: 120, sug: PLATFORMS },
-          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GENRES },
+          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GAME_GENRES },
           { key: "hours", label: "Часы", type: "number", w: 80, suf: "ч", unit: "hours" },
           { key: "played", label: "Уже", type: "number", w: 80, suf: "ч", unit: "hours" },
           { key: "left", label: "Осталось", type: "computed", w: 130 },
@@ -344,7 +338,7 @@
         series: [
           { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
           { key: "status", label: "Статус", type: "status", w: 130 },
-          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GENRES },
+          { key: "genre", label: "Жанр", type: "text", w: 170, sug: SCREEN_GENRES },
           { key: "service", label: "Где", type: "text", w: 130, sug: SERVICES },
           { key: "seasons", label: "Сезоны", type: "number", w: 80 },
           { key: "episodes", label: "Серий", type: "number", w: 80 },
@@ -357,7 +351,7 @@
           { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
           { key: "status", label: "Статус", type: "status", w: 130 },
           { key: "year", label: "Год", type: "number", w: 80 },
-          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GENRES },
+          { key: "genre", label: "Жанр", type: "text", w: 170, sug: SCREEN_GENRES },
           { key: "minutes", label: "Минуты", type: "number", w: 100, suf: "мин", unit: "minutes" },
           { key: "where", label: "Где", type: "text", w: 130, sug: SERVICES },
           ...TAIL_COLS
@@ -366,7 +360,7 @@
           { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
           { key: "status", label: "Статус", type: "status", w: 130 },
           { key: "kind", label: "Вид", type: "text", w: 120, sug: KINDS },
-          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GENRES },
+          { key: "genre", label: "Жанр", type: "text", w: 170, sug: BOOK_GENRES },
           { key: "length", label: "Объём", type: "text", w: 130, ph: "12 ч, 300 стр." },
           { key: "progress", label: "Прогресс", type: "text", w: 150, ph: "глава 4, серия 7" },
           ...TAIL_COLS
@@ -1118,6 +1112,7 @@
             <div class="header-actions">
 
               <div id="fs-status-slot"></div>
+              <button class="btn" style="height:38px;padding:0 10px;font-size:12px;" title="Быстрый поиск по всему OPUS (Ctrl+K)" onclick="openCommandPalette()">🔍 Ctrl+K</button>
               <button class="btn" style="width:38px;padding:0;justify-content:center;color:var(--accent);" title="Настройки" onclick="openSettingsModal()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
             </div>
             <div class="tabs">
@@ -1222,8 +1217,8 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
           const icoCopy = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
           const icoDel = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
 
-          return `<tr style="${hStyle}" class="${flash}">
-            <td class="pin-idx"><span style="font-size:12px;color:var(--muted);">${idx + 1}</span><div class="resizer-y" onmousedown="startRowResize(event,'${r.id}')"></div></td>
+          return `<tr data-rowid="${r.id}" style="${hStyle}" class="${flash}" ondragover="onRowDragOver(event,'${r.id}')" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event,'${r.id}')">
+            <td class="pin-idx" draggable="true" style="cursor:grab;" title="Потяните, чтобы поменять порядок строк" ondragstart="onRowDragStart(event,'${r.id}')" ondragend="onRowDragEnd(event)"><span style="font-size:12px;color:var(--muted);">${idx + 1}</span><div class="resizer-y" draggable="false" onmousedown="startRowResize(event,'${r.id}')"></div></td>
             ${cells}
             <td style="padding:0 6px;text-align:right;white-space:nowrap;">
               <button class="btn" style="height:30px;padding:0 7px;border:none;color:${hasNote ? "var(--accent-hi)" : "var(--accent)"};opacity:${hasNote ? "1" : "0.75"};" title="${hasNote ? "Открыть связанную заметку" : "Создать заметку к записи"}" onclick="openLinkedNote('${r.id}')">${icoNote}</button>
@@ -1417,7 +1412,8 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         const td = document.querySelector(`td[data-cell="${rowId}:${key}"]`);
         if (!td) return;
         const curVal = key in row ? String(row[key] || "") : String(row.fields[key] || "");
-        const fallbackSug = key === "platform" ? PLATFORMS : key === "genre" ? GENRES : (key === "service" || key === "where") ? SERVICES : key === "kind" ? KINDS : null;
+        const tabGenres = s === "games" ? GAME_GENRES : s === "other" ? BOOK_GENRES : SCREEN_GENRES;
+        const fallbackSug = key === "platform" ? PLATFORMS : key === "genre" ? tabGenres : (key === "service" || key === "where") ? SERVICES : key === "kind" ? KINDS : null;
         const baseSug = [...(fallbackSug || []), ...(col.sug || []), ...(col.suggestions || [])];
         const pool = baseSug.length ? Array.from(new Set([...baseSug, ...state.journal.sheets[s].map((x) => x.fields[key]).filter(Boolean)])) : [];
 
@@ -1462,8 +1458,44 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         if (baseSug.length) renderSug();
         inp.oninput = () => { if (baseSug.length) renderSug(); };
         inp.onkeydown = (ev) => {
-          if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); inp.blur(); }
+          if (ev.key === "Escape") {
+            ev.preventDefault();
+            inp.blur();
+            return;
+          }
+          if (ev.key === "Tab" || ev.key === "Enter") {
+            ev.preventDefault();
+            const cols = getActiveCols().filter((c) => ["text", "number", "rating"].includes(c.type));
+            const rows = getVisibleRows();
+            const rIdx = rows.findIndex((x) => x.id === rowId);
+            const cIdx = cols.findIndex((c) => c.key === key);
+            let nextRowId = rowId, nextKey = null;
+
+            if (ev.key === "Tab") {
+              const step = ev.shiftKey ? -1 : 1;
+              if (cIdx + step >= 0 && cIdx + step < cols.length) {
+                nextKey = cols[cIdx + step].key;
+              } else if (rows[rIdx + step]) {
+                nextRowId = rows[rIdx + step].id;
+                nextKey = cols[step > 0 ? 0 : cols.length - 1]?.key;
+              }
+            } else if (ev.key === "Enter") {
+              const step = ev.shiftKey ? -1 : 1;
+              if (rows[rIdx + step]) {
+                nextRowId = rows[rIdx + step].id;
+                nextKey = key;
+              }
+            }
+
+            inp.blur();
+            if (nextKey) {
+              state.sel = { rowId: nextRowId, key: nextKey };
+              render();
+              setTimeout(() => startInlineEdit(nextRowId, nextKey), 10);
+            }
+          }
         };
+
         inp.onblur = () => {
           if (dropdown) dropdown.remove();
           if (pickedFromMenu) return;
@@ -1593,6 +1625,49 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         draggedColKey = null;
         e.currentTarget.style.opacity = "";
       }
+            let draggedRowId = null;
+
+      function onRowDragStart(e, rowId) {
+        draggedRowId = rowId;
+        e.dataTransfer.effectAllowed = "move";
+        const tr = e.currentTarget.closest("tr");
+        if (tr) tr.style.opacity = "0.45";
+      }
+
+      function onRowDragOver(e, targetRowId) {
+        if (!draggedRowId || draggedRowId === targetRowId) return;
+        e.preventDefault();
+        e.currentTarget.style.boxShadow = "inset 0 2px 0 var(--accent)";
+      }
+
+      function onRowDragLeave(e) {
+        e.currentTarget.style.boxShadow = "";
+      }
+
+      function onRowDrop(e, targetRowId) {
+        e.preventDefault();
+        e.currentTarget.style.boxShadow = "";
+        if (!draggedRowId || draggedRowId === targetRowId) return;
+        const s = state.journal.active;
+        const list = [...state.journal.sheets[s]];
+        const fromIdx = list.findIndex((r) => r.id === draggedRowId);
+        const toIdx = list.findIndex((r) => r.id === targetRowId);
+        if (fromIdx < 0 || toIdx < 0) return;
+        const [moved] = list.splice(fromIdx, 1);
+        list.splice(toIdx, 0, moved);
+        state.journal.sheets[s] = list;
+        state.sort = null;
+        draggedRowId = null;
+        persistAll();
+        render();
+      }
+
+      function onRowDragEnd(e) {
+        draggedRowId = null;
+        const tr = e.currentTarget.closest("tr");
+        if (tr) tr.style.opacity = "";
+      }
+
 
       function startColResize(e, colKey, startW) {
         e.preventDefault(); e.stopPropagation();
@@ -1711,13 +1786,27 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         if (!file || !file.type.startsWith("image/")) return;
         const r = new FileReader();
         r.onload = () => {
-          const ed = document.getElementById("note-editor");
-          if (!ed) return;
-          ed.focus();
-          const ok = document.execCommand("insertHTML", false, `<img src="${r.result}" />`);
-          if (!ok) ed.insertAdjacentHTML("beforeend", `<p><img src="${r.result}" /></p>`);
-          updateNoteBody(ed.innerHTML);
-          render();
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 1400;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const cv = document.createElement("canvas");
+            cv.width = w;
+            cv.height = h;
+            cv.getContext("2d").drawImage(img, 0, 0, w, h);
+            const compressed = cv.toDataURL("image/webp", 0.82);
+
+            const ed = document.getElementById("note-editor");
+            if (!ed) return;
+            ed.focus();
+            const ok = document.execCommand("insertHTML", false, `<img src="${compressed}" />`);
+            if (!ok) ed.insertAdjacentHTML("beforeend", `<p><img src="${compressed}" /></p>`);
+            updateNoteBody(ed.innerHTML);
+            render();
+          };
+          img.src = r.result;
         };
         r.readAsDataURL(file);
       }
@@ -1813,6 +1902,86 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         state.settings.customThemes = (state.settings.customThemes || []).filter((x) => x.id !== id);
         persistAll(); openSettingsModal();
       }
+            function openCommandPalette() {
+        closePortals();
+        const bg = document.createElement("div");
+        bg.className = "modal-bg";
+        bg.style.zIndex = "99999";
+        bg.onmousedown = () => bg.remove();
+        bg.innerHTML = `
+          <div class="modal-card" style="max-width:540px;padding:14px;" onmousedown="event.stopPropagation()">
+            <input id="cmd-pal-in" class="input-box" style="width:100%;height:40px;font-size:15px;margin-bottom:10px;" placeholder="Быстрый переход к игре, фильму, книге или заметке..." />
+            <div id="cmd-pal-list" style="max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+        `;
+        document.body.appendChild(bg);
+
+        const inp = document.getElementById("cmd-pal-in");
+        const listEl = document.getElementById("cmd-pal-list");
+        let items = [];
+
+        const renderList = () => {
+          const q = inp.value.trim().toLowerCase();
+          items = [];
+          SHEETS.forEach((sh) => {
+            (state.journal.sheets[sh.id] || []).forEach((r) => {
+              const hay = [r.title, r.description, r.notes, ...Object.values(r.fields)].join(" ").toLowerCase();
+              if (!q || hay.includes(q)) {
+                items.push({ kind: "row", sheet: sh.id, badge: sh.label, title: r.title || "Без названия", sub: r.description || "", id: r.id });
+              }
+            });
+          });
+          state.notes.forEach((n) => {
+            const plain = (n.html || "").replace(/<[^>]+>/g, " ").trim();
+            if (!q || `${n.title || ""} ${plain}`.toLowerCase().includes(q)) {
+              items.push({ kind: "note", badge: "Заметка", title: n.title || "Без названия", sub: plain.slice(0, 70), id: n.id });
+            }
+          });
+
+          listEl.innerHTML = items.slice(0, 30).map((it, i) => `
+            <button type="button" class="portal-item" style="padding:8px 10px;gap:10px;" onclick="jumpFromCmd(${i})">
+              <div style="min-width:0;flex:1;">
+                <div class="truncate" style="font-weight:500;">${esc(it.title)}</div>
+                ${it.sub ? `<div class="truncate" style="font-size:11px;color:var(--muted);">${esc(it.sub)}</div>` : ""}
+              </div>
+              <span style="font-size:11px;color:var(--accent);border:1px solid var(--line);padding:2px 7px;border-radius:99px;flex-shrink:0;">${it.badge}</span>
+            </button>
+          `).join("") || `<p style="padding:14px;text-align:center;font-size:13px;color:var(--muted);">Ничего не найдено</p>`;
+        };
+
+        window.jumpFromCmd = (idx) => {
+          const it = items[idx];
+          if (!it) return;
+          closePortals();
+          if (it.kind === "note") {
+            state.mode = "notes";
+            state.activeNoteId = it.id;
+          } else {
+            state.mode = "backlog";
+            state.journal.active = it.sheet;
+            state.filter = "all";
+            state.search = "";
+            state.sel = { rowId: it.id, key: "title" };
+          }
+          persistAll();
+          render();
+        };
+
+        inp.oninput = renderList;
+        inp.onkeydown = (e) => {
+          if (e.key === "Escape") closePortals();
+          if (e.key === "Enter" && items.length) { e.preventDefault(); window.jumpFromCmd(0); }
+        };
+        renderList();
+        inp.focus();
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.code === "KeyK") {
+          e.preventDefault();
+          openCommandPalette();
+        }
+      });
 
       function openSettingsModal() {
         closePortals();
@@ -1820,13 +1989,28 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         bg.className = "modal-bg";
         bg.onmousedown = () => bg.remove();
         const presets = THEMES.map((t) => `<button class="btn" style="height:30px;font-size:12px;" onclick="state.settings.bg='${t.bg}';state.settings.surface='${t.surface}';state.settings.accent='${t.accent}';state.settings.fg='${t.fg}';applyTheme(state.settings);persistAll();openSettingsModal();"><span style="width:10px;height:10px;border-radius:50%;background:${t.accent};"></span>${t.label}</button>`).join("");
+        let totAll = 0, totDone = 0, totSpent = 0;
+        SHEETS.forEach((sh) => {
+          (state.journal.sheets[sh.id] || []).forEach((r) => {
+            totAll++;
+            if (r.status === "done") totDone++;
+            if (sh.id === "games") totSpent += parseNum(r.fields.played) || 0;
+            else if (sh.id === "series") totSpent += ((parseNum(r.fields.seen) || 0) * (parseNum(r.fields.epMin) || 0)) / 60;
+            else if (sh.id === "films" && r.status === "done") totSpent += (parseNum(r.fields.minutes) || 0) / 60;
+          });
+        });
+
         bg.innerHTML = `
           <div class="modal-card" onmousedown="event.stopPropagation()">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
               <h2 style="font-family:var(--font-serif);font-size:24px;">Настройки</h2>
               <button class="btn" style="height:32px;" onclick="closePortals()">Закрыть</button>
             </div>
-            <div style="padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:14px;">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:14px;text-align:center;">
+              <div><div style="font-size:11px;color:var(--muted);">Закрыто всего</div><div style="font-family:var(--font-serif);font-size:18px;font-weight:600;">${totDone} / ${totAll}</div></div>
+              <div><div style="font-size:11px;color:var(--muted);">Потрачено часов</div><div style="font-family:var(--font-serif);font-size:18px;font-weight:600;">${formatHours(totSpent)}</div></div>
+              <div><div style="font-size:11px;color:var(--muted);">Заметок</div><div style="font-family:var(--font-serif);font-size:18px;font-weight:600;">${state.notes.length}</div></div>
+            </div>
               <div style="font-size:13px;font-weight:600;margin-bottom:4px;">Хранилище на ПК (автосохранение в файл)</div>
               <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Подключите JSON-файл на диске, чтобы вся база писалась напрямую на компьютер, а не в кэш браузера.</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
