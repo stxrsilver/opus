@@ -153,13 +153,19 @@
     <script>
       const GH_USER = "stxrsilver";
       const GH_REPO = "opus";
+      const repoUrl = new URL("https://github.com");
+      repoUrl.pathname = "/" + GH_USER + "/" + GH_REPO;
+
+      const apiUrl = new URL("https://github.com");
+      apiUrl.pathname = "/repos/" + GH_USER + "/" + GH_REPO + "/commits/main";
+
       const APP_META = {
         version: "v1.2",
         author: GH_USER,
-        repo: ["https://github.com", GH_USER, GH_REPO].join("/")
+        repo: repoUrl.toString()
       };
 
-      fetch(["https://github.com", GH_USER, GH_REPO, "commits/main"].join("/"))
+      fetch(apiUrl.toString())
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data?.sha) return;
@@ -172,6 +178,7 @@
           if (badge) badge.textContent = `${APP_META.author} · ${APP_META.version}`;
         })
         .catch(() => {});
+
 
         
       const SHEETS = [
