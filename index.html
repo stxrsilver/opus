@@ -1,0 +1,1985 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OPUS — личный бэклог и заметки</title>
+    <meta name="theme-color" content="#12110f" />
+    <link rel="manifest" href='data:application/manifest+json,{"name":"OPUS","short_name":"OPUS","start_url":".","display":"standalone","background_color":"#12110f","theme_color":"#d7a35a"}' />
+    <style>
+      :root {
+        --bg: #12110f; --surface: #1c1a17; --raised: #26231e; --fg: #f3efe6;
+        --muted: #b7b0a4; --line: #3a352e; --accent: #d7a35a; --accent-hi: #f5be6b;
+        --accent-fg: #1c1408; --note-size: 17px;
+        --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --font-serif: Georgia, "Times New Roman", serif;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+      #app { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+      button, input, textarea { font: inherit; color: inherit; background: none; border: none; outline: none; }
+      button { cursor: pointer; }
+      ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+      .top-stripe { height: 2px; background: var(--accent); flex-shrink: 0; }
+      header { position: relative; padding: 12px 16px 8px; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+      .header-actions { position: absolute; top: 12px; right: 16px; display: flex; gap: 8px; align-items: center; }
+      .tabs { display: inline-flex; background: var(--surface); padding: 4px; border-radius: 6px; border: 1px solid var(--line); }
+      .tab-btn { height: 34px; padding: 0 16px; border-radius: 4px; font-size: 14px; color: var(--muted); }
+      .tab-btn.active { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+      h1 {
+        margin-top: 12px;
+        font-family: var(--font-serif);
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.22em;
+        padding-left: 0.22em;
+        text-transform: uppercase;
+        color: var(--fg);
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+      }
+      h1::before, h1::after {
+        content: "";
+        display: block;
+        width: 24px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, var(--accent));
+        opacity: 0.7;
+      }
+      h1::after {
+        background: linear-gradient(90deg, var(--accent), transparent);
+      }
+
+      .page-frame { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; margin: 0 auto; }
+      html[data-page="narrow"] .page-frame { max-width: 740px; }
+      html[data-page="normal"] .page-frame { max-width: 1120px; }
+      html[data-page="wide"] .page-frame { max-width: 1480px; }
+
+      .card-box { margin: 4px 16px 12px; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; }
+      .stats-bar { padding: 12px 18px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 55%, transparent), transparent); }
+      .stats-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; width: 100%; }
+      .stat-item { padding: 6px 12px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 55%, transparent); border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); display: flex; flex-direction: column; }
+      .stats-bar.left .stat-item { align-items: flex-start; text-align: left; }
+      .stats-bar.center .stat-item { align-items: center; text-align: center; }
+      .stats-bar.right .stat-item { align-items: flex-end; text-align: right; }
+      .stat-item dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+      .stat-item dd { font-family: var(--font-serif); font-size: 24px; font-weight: 600; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
+      .progress-wrap { display: flex; align-items: center; gap: 12px; width: 100%; }
+      .progress-track { flex: 1; height: 5px; background: var(--line); border-radius: 99px; overflow: hidden; }
+      .progress-fill { height: 100%; background: var(--accent-hi); border-radius: 99px; transition: width 0.3s ease; box-shadow: 0 0 8px color-mix(in srgb, var(--accent-hi) 45%, transparent); }
+      .progress-pct { font-size: 12px; font-weight: 600; color: var(--accent-hi); font-variant-numeric: tabular-nums; }
+      .toolbar { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .input-box { height: 38px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; font-size: 14px; }
+      .input-box:focus { border-color: var(--accent); }
+      .btn { height: 38px; padding: 0 12px; border-radius: 6px; font-size: 13px; border: 1px solid var(--line); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+      .btn:hover { color: var(--fg); background: var(--raised); }
+      .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+      .btn.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+
+      .table-wrap { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+      table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 14px; }
+      th, td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); position: relative; vertical-align: middle; }
+      th { position: sticky; top: 0; z-index: 20; background: var(--raised); height: 42px; text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); user-select: none; }
+      .pin-idx { position: sticky; left: 0; z-index: 15; width: 52px; min-width: 52px; max-width: 52px; text-align: center; }
+      .pin-title { position: sticky; left: 52px; z-index: 15; }
+      th.pin-idx, th.pin-title { z-index: 30; }
+      tr:nth-child(even) td { background: var(--bg); }
+      tr:nth-child(odd) td { background: var(--surface); }
+      tr:hover td { background: var(--raised); }
+      td.selected { box-shadow: inset 0 0 0 2px var(--accent); background: var(--raised) !important; z-index: 18; }
+      .row-muted { color: var(--muted); }
+      .line-through { text-decoration: line-through; }
+
+      @keyframes flashDone { 0% { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); } 100% { background: transparent; } }
+      tr.flash-done td { animation: flashDone 0.65s ease-out; }
+
+      .resizer-x { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; }
+      .resizer-x:hover { background: var(--accent); opacity: 0.6; }
+      .resizer-y { position: absolute; bottom: 0; left: 0; width: 100%; height: 5px; cursor: row-resize; }
+      .resizer-y:hover { background: var(--accent); opacity: 0.6; }
+
+      .cell-pad { padding: 8px 10px; }
+      .density-compact .cell-pad { padding: 4px 10px; }
+      .density-spacious .cell-pad { padding: 13px 10px; }
+      .long-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; word-break: break-word; line-height: 1.35; }
+      .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+      .pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 500; }
+      .st-now { background: var(--accent); color: var(--accent-fg); }
+      .st-paused { color: var(--accent); border: 1px solid var(--accent); }
+      .st-done, .st-dropped { color: var(--muted); border: 1px solid var(--line); }
+      .st-queue { background: var(--raised); color: var(--fg); }
+
+      .badge-r { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 12px; font-variant-numeric: tabular-nums; border: 1px solid var(--line); }
+      .r-gold { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); font-weight: 600; }
+      .r-green { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+      .r-mid { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
+      .r-low { background: rgba(244, 63, 94, 0.14); color: #fda4af; border-color: rgba(244, 63, 94, 0.35); }
+
+      .dots { display: flex; justify-content: center; gap: 4px; width: 100%; height: 36px; align-items: center; }
+      .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+      .dot.on { background: var(--accent); }
+
+      .composer { border-top: 1px solid var(--line); background: var(--bg); padding: 10px 14px; display: flex; gap: 12px; align-items: flex-start; flex-shrink: 0; }
+      .composer-idx { width: 52px; height: 36px; background: var(--raised); color: var(--accent); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; flex-shrink: 0; }
+      .composer textarea, .composer input { width: 100%; font-size: 14px; color: var(--fg); line-height: 1.5; resize: vertical; }
+
+      nav.sheets-nav { display: flex; border-top: 1px solid var(--line); background: var(--bg); overflow-x: auto; flex-shrink: 0; }
+      .sheet-tab { position: relative; height: 42px; padding: 0 16px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); flex-shrink: 0; }
+      .sheet-tab.active { background: var(--surface); color: var(--fg); font-weight: 500; }
+      .sheet-tab.active::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 2px; background: var(--accent); }
+
+      .portal-menu { position: fixed; z-index: 9999; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,0.55); padding: 4px; max-height: 240px; overflow: auto; }
+      .portal-item { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 7px 10px; text-align: left; font-size: 13px; border-radius: 4px; }
+      .portal-item:hover { background: var(--raised); }
+
+      .modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.75); display: flex; justify-content: center; align-items: flex-start; padding: 24px; overflow: auto; }
+      .modal-card { width: 100%; max-width: 500px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+
+      .notes-layout { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 8px 16px 12px; }
+      .notes-side { width: 290px; border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; flex-shrink: 0; }
+      .notes-main { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; }
+      .note-body { flex: 1; overflow: auto; padding: 14px 18px; font-size: var(--note-size); line-height: 1.65; }
+      .note-body:empty:before { content: attr(data-placeholder); color: var(--muted); }
+      .note-body img { max-width: 100%; border-radius: 6px; margin: 10px 0; }
+      .toast { position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%); z-index: 9999; background: var(--surface); border: 1px solid var(--accent); padding: 8px 16px; border-radius: 6px; font-size: 13px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const APP_META = { version: "v1.2", author: "stxrsilver", repo: "https://github.com" };
+
+      fetch("https://github.com")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data?.sha) return;
+          const shortSha = data.sha.slice(0, 7);
+          const d = new Date(data.commit?.committer?.date || Date.now());
+          const day = String(d.getDate()).padStart(2, "0");
+          const mon = String(d.getMonth() + 1).padStart(2, "0");
+          APP_META.version = `${day}.${mon} (${shortSha})`;
+          const badge = document.getElementById("app-ver-badge");
+          if (badge) badge.textContent = `${APP_META.author} · ${APP_META.version}`;
+        })
+        .catch(() => {});
+        
+      const SHEETS = [
+        { id: "games", label: "Игры", hint: "Платформа, часы, прогресс" },
+        { id: "series", label: "Сериалы", hint: "Сезоны, серии, где смотреть" },
+        { id: "films", label: "Фильмы", hint: "Год и хронометраж" },
+        { id: "other", label: "Прочее", hint: "Книги, аниме, подкасты, курсы" }
+      ];
+
+      const STATUSES = [
+        { id: "queue", label: "В очереди", hint: "Ещё не начинали" },
+        { id: "now", label: "Сейчас", hint: "В процессе" },
+        { id: "paused", label: "Пауза", hint: "Ненадолго отложено" },
+        { id: "done", label: "Закрыто", hint: "Доиграли, досмотрели, дочитали" },
+        { id: "dropped", label: "Брошено", hint: "Не ваше — и это нормально" }
+      ];
+
+      const FILTERS = [
+        { id: "all", label: "Все" },
+        { id: "open", label: "Открытые" },
+        { id: "now", label: "Сейчас" },
+        { id: "done", label: "Закрытые" },
+        { id: "dropped", label: "Брошено" }
+      ];
+
+      const PLATFORMS = ["PC", "Steam", "PS5", "PS4", "Xbox", "Switch", "GOG", "Epic Games", "iOS", "Android"];
+      const SERVICES = ["Кинопоиск", "Netflix", "Okko", "Wink", "Amediateka", "Apple TV", "YouTube", "Иви", "Кино", "VK Видео"];
+      const GENRES = [
+        "Экшн-RPG", "RPG с открытым миром", "Пошаговая RPG", "JRPG", "RPG",
+        "Шутер от первого лица (FPS)", "Шутер от третьего лица (TPS)", "Тактический шутер",
+        "RTS", "Пошаговая стратегия (TBS)", "4X-стратегия", "Стратегия",
+        "Roguelike", "Roguelite", "Метроидвания", "Соулслайк",
+        "Симулятор", "Хоррор", "Визуальная новелла", "Платформер",
+        "Выживание (Survival)", "Песочница (Sandbox)", "Квест / Адвенчура",
+        "Головоломка", "Драма", "Триллер", "Комедия", "Фантастика", "Детектив"
+      ];
+      const KINDS = ["Книга", "Подкаст", "Аниме", "Манга", "Комикс", "Спектакль", "Видео", "Курс"];
+
+      const TAIL_COLS = [
+        { key: "when", label: "Когда", type: "text", w: 150, ph: "в отпуске, до марта" },
+        { key: "closed", label: "Закрыто", type: "check", w: 86 },
+        { key: "priority", label: "Фокус", type: "priority", w: 100 },
+        { key: "rating", label: "Оценка", type: "rating", w: 84 },
+        { key: "description", label: "Коротко", type: "long", w: 260, ph: "Пара фраз, о чём это" },
+        { key: "notes", label: "Заметки", type: "long", w: 340, ph: "Свои буквы: на чём остановились..." }
+      ];
+
+      const DEFAULT_COLS = {
+        games: [
+          { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
+          { key: "status", label: "Статус", type: "status", w: 130 },
+          { key: "platform", label: "Платформа", type: "text", w: 120, sug: PLATFORMS },
+          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GENRES },
+          { key: "hours", label: "Часы", type: "number", w: 80, suf: "ч", unit: "hours" },
+          { key: "played", label: "Уже", type: "number", w: 80, suf: "ч", unit: "hours" },
+          { key: "left", label: "Осталось", type: "computed", w: 130 },
+          ...TAIL_COLS
+        ],
+        series: [
+          { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
+          { key: "status", label: "Статус", type: "status", w: 130 },
+          { key: "service", label: "Где", type: "text", w: 130, sug: SERVICES },
+          { key: "seasons", label: "Сезоны", type: "number", w: 80 },
+          { key: "episodes", label: "Серий", type: "number", w: 80 },
+          { key: "seen", label: "Уже", type: "number", w: 80, suf: "сер." },
+          { key: "epMin", label: "Мин/сер", type: "number", w: 88, suf: "мин", unit: "minutes" },
+          { key: "left", label: "Осталось", type: "computed", w: 130 },
+          ...TAIL_COLS
+        ],
+        films: [
+          { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
+          { key: "status", label: "Статус", type: "status", w: 130 },
+          { key: "year", label: "Год", type: "number", w: 80 },
+          { key: "genre", label: "Жанр", type: "text", w: 170, sug: GENRES },
+          { key: "minutes", label: "Минуты", type: "number", w: 100, suf: "мин", unit: "minutes" },
+          { key: "where", label: "Где", type: "text", w: 130, sug: SERVICES },
+          ...TAIL_COLS
+        ],
+        other: [
+          { key: "title", label: "Название", type: "text", w: 240, ph: "Название" },
+          { key: "status", label: "Статус", type: "status", w: 130 },
+          { key: "kind", label: "Вид", type: "text", w: 120, sug: KINDS },
+          { key: "length", label: "Объём", type: "text", w: 130, ph: "12 ч, 300 стр." },
+          { key: "progress", label: "Прогресс", type: "text", w: 150, ph: "глава 4, серия 7" },
+          ...TAIL_COLS
+        ]
+      };
+
+      const THEMES = [
+        { id: "amber", label: "Янтарная классика", bg: "#12110f", surface: "#1c1a17", accent: "#d7a35a", fg: "#f3efe6" },
+        { id: "paper", label: "Тёплая бумага", bg: "#f6f2e9", surface: "#ebe5d8", accent: "#b85d19", fg: "#1f1c18" },
+        { id: "oled", label: "OLED-ночь", bg: "#000000", surface: "#111113", accent: "#38bdf8", fg: "#f4f4f5" },
+        { id: "forest", label: "Оливковый лес", bg: "#101714", surface: "#18221e", accent: "#6ee7b7", fg: "#ecfdf5" },
+        { id: "sunset", label: "Неоновый закат", bg: "#14101d", surface: "#1e182b", accent: "#f472b6", fg: "#fdf2f8" }
+      ];
+
+      const DEFAULT_SETTINGS = {
+        bg: "#12110f", surface: "#1c1a17", accent: "#d7a35a", fg: "#f3efe6",
+        scale: 1, width: "full", font: "sans", noteSize: 17,
+        statsAlign: "right", rowDensity: "normal"
+      };
+
+      const STATUS_ORDER = { now: 0, paused: 1, queue: 2, done: 3, dropped: 4 };
+      const FOCUS_LABELS = ["нет", "очень низкий", "низкий", "средний", "высокий", "максимум"];
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function normalizeToken(str) {
+        return String(str || "")
+          .toLowerCase()
+          .replace(/рпг/g, "rpg")
+          .replace(/ртс/g, "rts")
+          .replace(/фпс/g, "fps")
+          .replace(/тпс/g, "tps")
+          .replace(/пк/g, "pc")
+          .replace(/[\s\-_/.,:;()]+/g, "");
+      }
+
+      function levenshtein(a, b) {
+        if (a === b) return 0;
+        if (!a.length) return b.length;
+        if (!b.length) return a.length;
+        const m = Array.from({ length: b.length + 1 }, (_, i) => [i]);
+        for (let j = 0; j <= a.length; j++) m[0][j] = j;
+        for (let i = 1; i <= b.length; i++) {
+          for (let j = 1; j <= a.length; j++) {
+            const cost = b[i - 1] === a[j - 1] ? 0 : 1;
+            m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + cost);
+          }
+        }
+        return m[b.length][a.length];
+      }
+
+      function smartMatchValue(input, pool) {
+        const trimmed = String(input || "").trim();
+        if (!trimmed || !pool || !pool.length) return trimmed;
+        const normInput = normalizeToken(trimmed);
+        if (!normInput) return trimmed;
+
+        for (const item of pool) {
+          if (normalizeToken(item) === normInput) return item;
+        }
+
+        let best = null, bestDist = Infinity;
+        for (const item of pool) {
+          const normItem = normalizeToken(item);
+          const maxAllowed = normItem.length >= 6 ? 2 : normItem.length >= 4 ? 1 : 0;
+          if (maxAllowed === 0) continue;
+          const dist = levenshtein(normInput, normItem);
+          if (dist <= maxAllowed && dist < bestDist) {
+            bestDist = dist;
+            best = item;
+          }
+        }
+        return best || trimmed;
+      }
+
+      function parseSmartTime(raw, unit = "hours") {
+        const str = String(raw || "").trim().toLowerCase().replace(",", ".");
+        if (!str) return "";
+        if (/^\d+(\.\d*)?$/.test(str)) return str.replace(/\.$/, "");
+
+
+        const hMatch = str.match(/(\d+(?:\.\d+)?)\s*(?:ч|h)/);
+        const mMatch = str.match(/(\d+(?:\.\d+)?)\s*(?:м|мин|m|min)/);
+        if (!hMatch && !mMatch) return raw;
+
+        const hours = hMatch ? parseFloat(hMatch[1]) : 0;
+        const mins = mMatch ? parseFloat(mMatch[1]) : 0;
+        if (unit === "minutes") return String(Math.round(hours * 60 + mins));
+        return String(Math.round((hours + mins / 60) * 10) / 10);
+      }
+
+      function parseNum(v) {
+        if (!v) return null;
+        const n = Number(String(v).trim().replace(",", "."));
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function formatHours(h) {
+        if (!Number.isFinite(h)) return "—";
+        const abs = Math.abs(h);
+        if (abs === 0) return "0 ч";
+        if (abs < 1) return `${Math.max(1, Math.round(abs * 60))} мин`;
+        const r = Math.round(abs * 10) / 10;
+        return `${Number.isInteger(r) ? r : r.toFixed(1).replace(".", ",")} ч`;
+      }
+
+      function formatMinutes(m) {
+        const total = Math.round(m);
+        if (total < 60) return `${total} мин`;
+        const h = Math.floor(total / 60), rem = total % 60;
+        return rem === 0 ? `${h} ч` : `${h} ч ${rem} мин`;
+      }
+
+      function computeLeft(sheet, row) {
+        const empty = { primary: "—", secondary: null, ratio: null, hoursOpen: null };
+        const openH = (val) => (val == null ? null : row.status === "done" || row.status === "dropped" ? 0 : Math.max(0, val));
+
+        if (sheet === "games") {
+          const total = parseNum(row.fields.hours), played = parseNum(row.fields.played) ?? 0;
+          if (total == null) return empty;
+          const rem = Math.max(0, total - played);
+          return { primary: formatHours(rem), secondary: null, ratio: total > 0 ? Math.min(1, played / total) : null, hoursOpen: openH(rem) };
+        }
+        if (sheet === "series") {
+          const eps = parseNum(row.fields.episodes), seen = parseNum(row.fields.seen) ?? 0, epMin = parseNum(row.fields.epMin);
+          if (eps == null) return empty;
+          const remEps = Math.max(0, eps - seen), remH = epMin == null ? null : (remEps * epMin) / 60;
+          return { primary: `${remEps} сер.`, secondary: remH == null ? null : formatHours(remH), ratio: eps > 0 ? Math.min(1, seen / eps) : null, hoursOpen: openH(remH) };
+        }
+        if (sheet === "films") {
+          const min = parseNum(row.fields.minutes);
+          return min == null ? empty : { primary: formatMinutes(min), secondary: null, ratio: row.status === "done" ? 1 : null, hoursOpen: openH(min / 60) };
+        }
+        const matchH = (row.fields.length || "").match(/(\d+(?:[.,]\d+)?)\s*ч/);
+        const hVal = matchH ? parseFloat(matchH[1].replace(",", ".")) : null;
+        return { primary: row.fields.length?.trim() || "—", secondary: row.fields.progress?.trim() || null, ratio: null, hoursOpen: openH(hVal) };
+      }
+      const mkRow = (id, d) => ({
+        id, status: d.status || "queue", title: d.title || "", description: d.description || "",
+        notes: d.notes || "", rating: d.rating || 0, priority: d.priority || 0, fields: d.fields || {}
+      });
+
+      const INITIAL_JOURNAL = {
+        active: "games", colWidths: {}, rowHeights: {}, layouts: {},
+        sheets: {
+          games: [
+            mkRow("g1", { status: "now", title: "Hades II", priority: 5, description: "Забеги за Мелиноэ. Коротко, плотно, на вечер.", notes: "Остановился перед поверхностью. Один забег перед сном — и всё.", fields: { platform: "Steam", genre: "Roguelike", hours: "40", played: "16", when: "по вечерам" } }),
+            mkRow("g2", { status: "queue", title: "Clair Obscur: Expedition 33", priority: 4, description: "Пошаговая RPG в belle époque. Говорят, ради финала.", notes: "Играть без вики и без спешки. Лучше целиком в выходные.", fields: { platform: "PC", genre: "Пошаговая RPG", hours: "35", played: "", when: "длинные выходные" } }),
+            mkRow("g3", { status: "queue", title: "Hollow Knight: Silksong", priority: 4, description: "Метроидвания. В дорогу, не на ночь перед работой.", notes: "Только на Switch.", fields: { platform: "Switch", genre: "Метроидвания", hours: "30", played: "", when: "поездки" } }),
+            mkRow("g4", { status: "done", title: "Balatro", priority: 2, rating: 9, description: "Покерный рогалик, который притворяется «ещё одной раздачей».", notes: "Колоды, которые хотел, закрыл.", fields: { platform: "Steam", genre: "Головоломка", hours: "15", played: "22", when: "" } })
+          ],
+          series: [
+            mkRow("s1", { status: "now", title: "Медленные лошади", priority: 4, description: "Шпионская контора из тех, кого списали. Сухо и смешно.", notes: "По одной серии. Если смотреть пачкой, интрига слипается.", fields: { service: "Apple TV", seasons: "4", episodes: "24", seen: "16", epMin: "48", when: "после ужина" } }),
+            mkRow("s2", { status: "done", title: "Сёгун", priority: 1, rating: 10, description: "Япония XVII века, без спешки и без упрощения.", notes: "Досмотрел. Шедевр.", fields: { service: "Okko", seasons: "1", episodes: "10", seen: "10", epMin: "55", when: "" } })
+          ],
+          films: [
+            mkRow("f1", { status: "queue", title: "Идеальные дни", priority: 3, description: "Токио, туалеты, рутина, которую не хочется чинить.", notes: "Смотреть одному, без телефона рядом.", fields: { year: "2023", genre: "Драма", minutes: "124", where: "Кинопоиск", when: "тихий вечер" } }),
+            mkRow("f2", { status: "done", title: "Дюна: Часть вторая", priority: 1, rating: 9, description: "Песок, масштаб, мало диалогов там, где нужен гул.", notes: "В зале было мощно.", fields: { year: "2024", genre: "Фантастика", minutes: "166", where: "Кино", when: "" } })
+          ],
+          other: [
+            mkRow("o1", { status: "now", title: "Фрирен", priority: 4, description: "Аниме про эльфийку, которая опоздала понять людей.", notes: "Серия перед сном, не больше. #аниме #фэнтези", fields: { kind: "Аниме", length: "28 серий", progress: "серия 7", when: "перед сном" } }),
+            mkRow("o2", { status: "queue", title: "Солярис", priority: 3, description: "Лем. Океан, вина и люди, которые плохо читают чужое.", notes: "Бумажная полка, не электронная. #книги #фантастика", fields: { kind: "Книга", length: "250 стр.", progress: "не начато", when: "в дороге" } })
+          ]
+        }
+      };
+
+      function openAppDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open("polka-notes", 2);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains("notes")) db.createObjectStore("notes", { keyPath: "id" });
+            if (!db.objectStoreNames.contains("fs_handles")) db.createObjectStore("fs_handles");
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function dbNotesAll() {
+        const db = await openAppDB();
+        return new Promise((res) => {
+          const r = db.transaction("notes", "readonly").objectStore("notes").getAll();
+          r.onsuccess = () => { db.close(); res((r.result || []).sort((a, b) => b.updatedAt - a.updatedAt)); };
+          r.onerror = () => { db.close(); res([]); };
+        });
+      }
+
+      async function dbNotePut(note) {
+        const db = await openAppDB();
+        return new Promise((res) => {
+          const tx = db.transaction("notes", "readwrite");
+          tx.objectStore("notes").put(note);
+          tx.oncomplete = () => { db.close(); res(); };
+        });
+      }
+
+      async function dbNoteDel(id) {
+        const db = await openAppDB();
+        return new Promise((res) => {
+          const tx = db.transaction("notes", "readwrite");
+          tx.objectStore("notes").delete(id);
+          tx.oncomplete = () => { db.close(); res(); };
+        });
+      }
+
+      async function dbHandleGet() {
+        try {
+          const db = await openAppDB();
+          return new Promise((res) => {
+            const r = db.transaction("fs_handles", "readonly").objectStore("fs_handles").get("main_db");
+            r.onsuccess = () => { db.close(); res(r.result || null); };
+            r.onerror = () => { db.close(); res(null); };
+          });
+        } catch { return null; }
+      }
+
+      async function dbHandleSet(h) {
+        try {
+          const db = await openAppDB();
+          return new Promise((res) => {
+            const tx = db.transaction("fs_handles", "readwrite");
+            h ? tx.objectStore("fs_handles").put(h, "main_db") : tx.objectStore("fs_handles").delete("main_db");
+            tx.oncomplete = () => { db.close(); res(); };
+          });
+        } catch {}
+      }
+
+      function applyTheme(s) {
+        const root = document.documentElement;
+        const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+        const mix = (c1, c2, w) => {
+          const a = rgb(c1), b = rgb(c2);
+          return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * w).toString(16).padStart(2, "0")).join("");
+        };
+        const lum = (h) => { const [r, g, b] = rgb(h); return (r * 299 + g * 587 + b * 114) / 1000; };
+        const isLight = lum(s.bg) > 140;
+        root.style.setProperty("--bg", s.bg);
+        root.style.setProperty("--surface", s.surface);
+        root.style.setProperty("--fg", s.fg);
+        root.style.setProperty("--accent", s.accent);
+        root.style.setProperty("--accent-hi", isLight ? mix(s.accent, "#000000", 0.18) : mix(s.accent, "#ffffff", 0.28));
+        root.style.setProperty("--accent-fg", lum(s.accent) > 150 ? "#1c1408" : "#f8fafc");
+        root.style.setProperty("--raised", mix(s.surface, s.fg, 0.07));
+        root.style.setProperty("--line", mix(s.bg, s.fg, 0.17));
+        root.style.setProperty("--muted", mix(s.bg, s.fg, 0.62));
+        root.style.setProperty("--note-size", `${s.noteSize}px`);
+        root.style.fontSize = `${Math.round(s.scale * 100)}%`;
+        root.dataset.page = s.width;
+      }
+      let state = {
+        mode: localStorage.getItem("polka-mode") || "backlog",
+        journal: (() => {
+          try {
+            const p = JSON.parse(localStorage.getItem("polka-journal-v1"));
+            if (p && p.sheets) return { active: p.active || "games", colWidths: p.colWidths || {}, rowHeights: p.rowHeights || {}, layouts: p.layouts || {}, sheets: p.sheets };
+          } catch {}
+          return INITIAL_JOURNAL;
+        })(),
+        settings: (() => {
+          try {
+            const p = JSON.parse(localStorage.getItem("polka-settings-v1"));
+            if (p) return { ...DEFAULT_SETTINGS, ...p };
+          } catch {}
+          return { ...DEFAULT_SETTINGS };
+        })(),
+        notes: [],
+        activeNoteId: null,
+        noteSearch: "",
+        noteTag: null,
+        search: "",
+        filter: "all",
+        sort: null,
+        sel: null,
+        editCell: null,
+        flashRowId: null,
+        fsHandle: null,
+        fsStatus: "disconnected"
+      };
+
+      let saveTimer = null;
+      let toastTimer = null;
+
+      function toast(msg) {
+        let el = document.getElementById("toast-box");
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "toast-box";
+          el.className = "toast";
+          document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.style.display = "block";
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.style.display = "none"; }, 2800);
+      }
+
+      function persistAll() {
+        localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
+        localStorage.setItem("polka-settings-v1", JSON.stringify(state.settings));
+        localStorage.setItem("polka-mode", state.mode);
+
+        if (state.fsHandle && state.fsStatus === "connected") {
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(async () => {
+            try {
+              state.fsStatus = "saving";
+              updateFsBadge();
+              const w = await state.fsHandle.createWritable();
+              await w.write(JSON.stringify({ app: "OPUS", version: 2, updatedAt: Date.now(), journal: state.journal, settings: state.settings, notes: state.notes }, null, 2));
+              await w.close();
+              lastKnownFileTime = Date.now() + 1500;
+              state.fsStatus = "connected";
+              updateFsBadge();
+            } catch {
+              state.fsStatus = "needs_permission";
+              updateFsBadge();
+            }
+          }, 700);
+        }
+      }
+
+      async function createFileOnPC() {
+        if (!window.showSaveFilePicker) return toast("Нужен Chrome, Edge или Яндекс.Браузер.");
+        try {
+          const h = await window.showSaveFilePicker({ suggestedName: "OPUS-data.json", types: [{ description: "База OPUS", accept: { "application/json": [".json"] } }] });
+          const w = await h.createWritable();
+          await w.write(JSON.stringify({ app: "OPUS", version: 2, updatedAt: Date.now(), journal: state.journal, settings: state.settings, notes: state.notes }, null, 2));
+          await w.close();
+          await dbHandleSet(h);
+          state.fsHandle = h;
+          state.fsStatus = "connected";
+          toast(`Файл «${h.name}» подключён к ПК`);
+          render();
+        } catch (e) { if (e.name !== "AbortError") toast("Ошибка создания файла."); }
+      }
+
+      async function openFileFromPC() {
+        if (!window.showOpenFilePicker) return toast("Нужен Chrome, Edge или Яндекс.Браузер.");
+        try {
+          const [h] = await window.showOpenFilePicker({ types: [{ description: "База OPUS / Полка (JSON)", accept: { "application/json": [".json"] } }] });
+          const f = await h.getFile();
+          const data = JSON.parse(await f.text());
+
+          // 1. Новый формат OPUS
+          if (data.journal?.sheets) {
+            state.journal = { active: "games", colWidths: {}, rowHeights: {}, layouts: {}, ...data.journal };
+            if (data.settings) state.settings = { ...state.settings, ...data.settings };
+            if (Array.isArray(data.notes)) {
+              state.notes = data.notes;
+              for (const n of data.notes) await dbNotePut(n);
+              state.activeNoteId = data.notes[0]?.id || null;
+            }
+          }
+          // 2. Старый формат бэклога (polka.json)
+          else if (data.sheets && typeof data.sheets === "object") {
+            state.journal = {
+              active: data.active || "games",
+              colWidths: data.colWidths || {},
+              rowHeights: data.rowHeights || {},
+              layouts: data.layouts || {},
+              sheets: data.sheets
+            };
+          }
+          // 3. Старый формат заметок (polka-notes.json)
+          else if (data.kind === "polka-notes" && Array.isArray(data.notes)) {
+            for (const n of data.notes) {
+              const item = { ...n, id: n.id || crypto.randomUUID() };
+              await dbNotePut(item);
+            }
+            state.notes = await dbNotesAll();
+            state.activeNoteId = state.notes[0]?.id || null;
+            state.mode = "notes";
+            toast(`Загружено заметок: ${data.notes.length}`);
+            render();
+            return;
+          } else {
+            return toast("Неизвестный формат JSON-файла.");
+          }
+
+          await dbHandleSet(h);
+          state.fsHandle = h;
+          state.fsStatus = "connected";
+          applyTheme(state.settings);
+          persistAll();
+          toast(`База «${h.name}» успешно загружена`);
+          render();
+        } catch (e) { if (e.name !== "AbortError") toast("Ошибка чтения файла."); }
+      }
+
+
+      async function resumeFsPerm() {
+        if (!state.fsHandle) return;
+        const p = await state.fsHandle.requestPermission({ mode: "readwrite" });
+        if (p === "granted") { state.fsStatus = "connected"; toast("Запись на ПК возобновлена"); render(); }
+      }
+
+      async function disconnectFile() {
+        await dbHandleSet(null);
+        state.fsHandle = null;
+        state.fsStatus = "disconnected";
+        toast("Файл отключён");
+        render();
+      }
+            function downloadJsonBackup() {
+        const payload = JSON.stringify({
+          app: "OPUS",
+          version: 2,
+          updatedAt: Date.now(),
+          journal: state.journal,
+          settings: state.settings,
+          notes: state.notes
+        }, null, 2);
+        const blob = new Blob([payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const date = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `opus-backup-${date}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast("Резервная копия скачана");
+      }
+
+      async function importJsonFromInput(files) {
+        const f = files?.[0];
+        if (!f) return;
+        try {
+          const data = JSON.parse(await f.text());
+          const impJ = data.journal?.sheets ? data.journal : data.sheets ? data : null;
+          if (!impJ && !Array.isArray(data.notes)) return toast("Неверный формат файла.");
+
+          if (impJ) {
+            state.journal = {
+              active: impJ.active || "games",
+              colWidths: impJ.colWidths || {},
+              rowHeights: impJ.rowHeights || {},
+              layouts: impJ.layouts || {},
+              sheets: impJ.sheets
+            };
+          }
+          if (data.settings) {
+            state.settings = { ...state.settings, ...data.settings };
+            applyTheme(state.settings);
+          }
+          if (Array.isArray(data.notes)) {
+            state.notes = data.notes;
+            for (const n of data.notes) await dbNotePut(n);
+            state.activeNoteId = data.notes[0]?.id || null;
+          }
+          persistAll();
+          render();
+          toast("Данные успешно импортированы");
+        } catch {
+          toast("Ошибка чтения JSON-файла.");
+        }
+      }
+
+      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+        const swCode = `
+          const CACHE = "opus-offline-v1";
+          self.addEventListener("install", (e) => {
+            e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"])));
+            self.skipWaiting();
+          });
+          self.addEventListener("fetch", (e) => {
+            e.respondWith(fetch(e.request).then((res) => {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(e.request, copy));
+              return res;
+            }).catch(() => caches.match(e.request)));
+          });
+        `;
+        const swUrl = URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }));
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
+
+            let lastKnownFileTime = 0;
+
+      async function syncFromDiskIfChanged() {
+        if (!state.fsHandle || state.fsStatus !== "connected") return;
+        try {
+          const file = await state.fsHandle.getFile();
+          if (lastKnownFileTime && file.lastModified <= lastKnownFileTime) return;
+          lastKnownFileTime = file.lastModified;
+
+          const data = JSON.parse(await file.text());
+          const incomingJournal = data.journal?.sheets ? data.journal : data.sheets ? data : null;
+          if (!incomingJournal) return;
+
+          const currentStr = JSON.stringify(state.journal.sheets);
+          const incomingStr = JSON.stringify(incomingJournal.sheets);
+          if (currentStr !== incomingStr) {
+            state.journal = {
+              active: state.journal.active || incomingJournal.active || "games",
+              colWidths: incomingJournal.colWidths || state.journal.colWidths || {},
+              rowHeights: incomingJournal.rowHeights || state.journal.rowHeights || {},
+              layouts: incomingJournal.layouts || state.journal.layouts || {},
+              sheets: incomingJournal.sheets
+            };
+            localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
+            render();
+            toast("Данные обновлены из файла на ПК");
+          }
+        } catch {}
+      }
+
+      window.addEventListener("focus", syncFromDiskIfChanged);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") syncFromDiskIfChanged();
+      });
+
+      function getActiveCols() {
+        const s = state.journal.active;
+        const saved = state.journal.layouts?.[s];
+        if (!saved?.length) return DEFAULT_COLS[s];
+        if (s === "games" && !saved.some((c) => c.key === "played")) {
+          const copy = [...saved];
+          const hIdx = copy.findIndex((c) => c.key === "hours");
+          copy.splice(hIdx >= 0 ? hIdx + 1 : 4, 0, { key: "played", label: "Уже", type: "number", w: 80, suf: "ч", unit: "hours" });
+          return copy;
+        }
+        return saved;
+      }
+
+      function getVisibleRows() {
+        const s = state.journal.active;
+        const rows = state.journal.sheets[s] || [];
+        const q = state.search.trim().toLowerCase();
+        const filtered = rows.filter((r) => {
+          if (state.filter === "open" && !["queue", "now", "paused"].includes(r.status)) return false;
+          if (state.filter === "now" && r.status !== "now") return false;
+          if (state.filter === "done" && r.status !== "done") return false;
+          if (state.filter === "dropped" && r.status !== "dropped") return false;
+          if (!q) return true;
+          return [r.title, r.description, r.notes, ...Object.values(r.fields)].join(" ").toLowerCase().includes(q);
+        });
+
+        if (!state.sort) return filtered;
+        const dir = state.sort.dir === "asc" ? 1 : -1;
+        const col = getActiveCols().find((c) => c.key === state.sort.key);
+
+        return [...filtered].sort((a, b) => {
+          const k = state.sort.key;
+          if (k === "status") return (STATUS_ORDER[a.status] - STATUS_ORDER[b.status]) * dir;
+          if (k === "priority") return (a.priority - b.priority) * dir;
+          if (k === "rating") return (a.rating - b.rating) * dir;
+          if (k === "closed") return (Number(a.status === "done") - Number(b.status === "done")) * dir;
+          if (k === "left") return ((computeLeft(s, a).hoursOpen ?? Infinity) - (computeLeft(s, b).hoursOpen ?? Infinity)) * dir;
+          const va = k in a ? String(a[k] || "") : String(a.fields[k] || "");
+          const vb = k in b ? String(b[k] || "") : String(b.fields[k] || "");
+          if (col?.type === "number") return ((parseNum(va) ?? Infinity) - (parseNum(vb) ?? Infinity)) * dir;
+          return va.localeCompare(vb, "ru", { sensitivity: "base", numeric: true }) * dir;
+        });
+      }
+
+      function updateFsBadge() {
+        const el = document.getElementById("fs-status-slot");
+        if (!el) return;
+        if (state.fsStatus === "connected" || state.fsStatus === "saving") {
+          el.innerHTML = `<span class="btn" style="height:32px;font-size:12px;cursor:default;"><span style="width:7px;height:7px;border-radius:50%;background:${state.fsStatus === "saving" ? "#fbbf24" : "#34d399"}"></span>${esc(state.fsHandle?.name || "Файл ПК")}</span>`;
+        } else if (state.fsStatus === "needs_permission") {
+          el.innerHTML = `<button class="btn primary" style="height:32px;font-size:12px;" onclick="resumeFsPerm()">Возобновить запись в файл</button>`;
+        } else {
+          el.innerHTML = "";
+        }
+      }
+
+      function renderHeaderAndStats(rows) {
+        let open = 0, now = 0, done = 0, hrs = 0, hasH = false;
+        rows.forEach((r) => {
+          if (r.status === "done") done++;
+          else if (r.status !== "dropped") open++;
+          if (r.status === "now") now++;
+          const h = computeLeft(state.journal.active, r).hoursOpen;
+          if (h != null) { hasH = true; hrs += h; }
+        });
+        const pct = rows.length ? Math.round((done / rows.length) * 100) : 0;
+
+        return `
+          <div class="top-stripe"></div>
+          <header>
+            <div style="position:absolute;top:10px;left:16px;display:flex;align-items:center;gap:8px;">
+            <canvas id="dino-canvas" width="294" height="64" title="Кликни или жми Пробел, чтобы прыгать!" style="border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer;"></canvas>
+
+            </div>
+            <div class="header-actions">
+
+              <div id="fs-status-slot"></div>
+              <button class="btn" style="width:38px;padding:0;justify-content:center;color:var(--accent);" title="Настройки" onclick="openSettingsModal()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+            </div>
+            <div class="tabs">
+              <button class="tab-btn ${state.mode === "backlog" ? "active" : ""}" onclick="switchMode('backlog')">Бэклог</button>
+              <button class="tab-btn ${state.mode === "notes" ? "active" : ""}" onclick="switchMode('notes')">Заметки</button>
+            </div>
+            <h1>OPUS</h1>
+            <a id="app-ver-badge" href="${APP_META.repo}" target="_blank" rel="noopener" title="Открыть репозиторий на GitHub" style="position:absolute;top:56px;right:16px;font-family:monospace;font-size:11px;letter-spacing:0.05em;color:var(--muted);text-decoration:none;opacity:0.75;transition:opacity 0.15s;" onmouseover="this.style.opacity='1';this.style.color='var(--accent)'" onmouseout="this.style.opacity='0.75';this.style.color='var(--muted)'">${APP_META.author} · ${APP_META.version}</a>
+          </header>
+        `;
+      }
+      function renderBacklogView() {
+        const s = state.journal.active;
+        const allRows = state.journal.sheets[s] || [];
+        const visRows = getVisibleRows();
+        const cols = getActiveCols();
+        const linkedIds = new Set(state.notes.map((n) => n.linkedRowId).filter(Boolean));
+
+        let open = 0, now = 0, done = 0, hrs = 0, hasH = false, spentHrs = 0;
+        allRows.forEach((r) => {
+          if (r.status === "done") done++;
+          else if (r.status !== "dropped") open++;
+          if (r.status === "now") now++;
+          const h = computeLeft(s, r).hoursOpen;
+          if (h != null) { hasH = true; hrs += h; }
+
+          if (s === "games") spentHrs += parseNum(r.fields.played) || 0;
+          else if (s === "series") spentHrs += ((parseNum(r.fields.seen) || 0) * (parseNum(r.fields.epMin) || 0)) / 60;
+          else if (s === "films" && r.status === "done") spentHrs += (parseNum(r.fields.minutes) || 0) / 60;
+        });
+        const pct = allRows.length ? Math.round((done / allRows.length) * 100) : 0;
+
+
+        const filterBtns = FILTERS.map((f) => {
+          const cnt = allRows.filter((r) => {
+            if (f.id === "all") return true;
+            if (f.id === "open") return ["queue", "now", "paused"].includes(r.status);
+            return r.status === f.id;
+          }).length;
+          return `<button class="btn ${state.filter === f.id ? "active" : ""}" onclick="setFilter('${f.id}')">${f.label} <span style="opacity:.75;font-size:12px;">${cnt}</span></button>`;
+        }).join("");
+
+        const thHtml = cols.map((c) => {
+          const w = state.journal.colWidths?.[`${s}:${c.key}`] || c.w || 130;
+          const isSorted = state.sort?.key === c.key;
+          const arrow = isSorted ? (state.sort.dir === "asc" ? " ↑" : " ↓") : "";
+          return `<th style="width:${w}px;min-width:${w}px;max-width:${w}px;${c.key === "title" ? "left:52px;" : ""}" class="${c.key === "title" ? "pin-title" : ""}">
+            <button style="width:100%;height:100%;padding:0 10px;text-align:left;display:flex;align-items:center;" onclick="toggleSort('${c.key}')">
+              <span class="truncate">${esc(c.label)}${arrow}</span>
+            </button>
+            <div class="resizer-x" onmousedown="startColResize(event, '${c.key}', ${w})"></div>
+          </th>`;
+        }).join("");
+
+        const tbodyHtml = visRows.map((r, idx) => {
+          const muted = r.status === "done" || r.status === "dropped";
+          const hStyle = state.journal.rowHeights?.[r.id] ? `height:${state.journal.rowHeights[r.id]}px;` : "";
+          const flash = state.flashRowId === r.id ? "flash-done" : "";
+
+          const cells = cols.map((c) => {
+            const w = state.journal.colWidths?.[`${s}:${c.key}`] || c.w || 130;
+            const isSel = state.sel?.rowId === r.id && state.sel?.key === c.key;
+            const val = c.key in r ? r[c.key] : (r.fields[c.key] ?? "");
+            let inner = "";
+
+            if (c.type === "status") {
+              const st = STATUSES.find((x) => x.id === r.status) || STATUSES[0];
+              inner = `<div style="padding:0 8px;"><button class="pill st-${r.status} ${r.status === "dropped" ? "line-through" : ""}" onclick="event.stopPropagation();openStatusMenu(event,'${r.id}')">${st.label}</button></div>`;
+            } else if (c.type === "check") {
+              inner = `<div style="text-align:center;"><button style="width:20px;height:20px;border:1px solid ${r.status === "done" ? "var(--accent)" : "var(--line)"};background:${r.status === "done" ? "var(--accent)" : "var(--bg)"};color:var(--accent-fg);border-radius:3px;font-weight:700;" onclick="event.stopPropagation();toggleDone('${r.id}')">${r.status === "done" ? "✓" : ""}</button></div>`;
+            } else if (c.type === "priority") {
+              const dots = [1, 2, 3, 4, 5].map((d) => `<span class="dot ${d <= r.priority ? "on" : ""}"></span>`).join("");
+              inner = `<button class="dots" title="Фокус: ${r.priority}/5 (${FOCUS_LABELS[r.priority]})" onclick="event.stopPropagation();cyclePriority('${r.id}')">${dots}</button>`;
+            } else if (c.type === "rating") {
+              if (!val) inner = `<div class="cell-pad row-muted">—</div>`;
+              else {
+                const cls = val >= 9 ? "r-gold" : val >= 7 ? "r-green" : val >= 5 ? "r-mid" : "r-low";
+                inner = `<div class="cell-pad"><span class="badge-r ${cls}">${val}/10</span></div>`;
+              }
+            } else if (c.type === "computed") {
+              const info = computeLeft(s, r);
+              const bar = info.ratio != null ? `<div style="height:3px;background:var(--line);margin-top:4px;border-radius:2px;"><div style="height:100%;background:var(--accent);width:${Math.round(info.ratio * 100)}%;"></div></div>` : "";
+              inner = `<div class="cell-pad"><div class="truncate">${info.primary}</div>${info.secondary ? `<div style="font-size:11px;color:var(--muted);">${info.secondary}</div>` : ""}${bar}</div>`;
+            } else if (c.type === "long") {
+              inner = `<div class="cell-pad"><div class="long-clamp ${!val ? "row-muted" : ""}">${esc(val || "—")}</div></div>`;
+            } else {
+              const disp = c.key === "minutes" && val ? formatMinutes(Number(val)) : (val || (c.key === "title" ? "Без названия" : "—"));
+             const unitLabel = c.suf || c.suffix;
+const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:12px;color:var(--muted);">${unitLabel}</span>` : "";
+
+              inner = `<div class="cell-pad truncate ${c.key === "title" ? "font-medium" : ""} ${c.key === "title" && muted ? "line-through" : ""} ${!val ? "row-muted" : ""}">${esc(disp)}${suf}</div>`;
+            }
+
+            return `<td data-cell="${r.id}:${c.key}" style="width:${w}px;min-width:${w}px;max-width:${w}px;${c.key === "title" ? "left:52px;" : ""}" class="${c.key === "title" ? "pin-title" : ""} ${isSel ? "selected" : ""} ${muted ? "row-muted" : ""}" onclick="handleCellClick(event,'${r.id}','${c.key}','${c.type}')" ondblclick="startInlineEdit('${r.id}','${c.key}')">${inner}</td>`;
+          }).join("");
+
+          const hasNote = linkedIds.has(r.id);
+          const icoNote = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`;
+          const icoCopy = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
+          const icoDel = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
+
+          return `<tr style="${hStyle}" class="${flash}">
+            <td class="pin-idx"><span style="font-size:12px;color:var(--muted);">${idx + 1}</span><div class="resizer-y" onmousedown="startRowResize(event,'${r.id}')"></div></td>
+            ${cells}
+            <td style="padding:0 6px;text-align:right;white-space:nowrap;">
+              <button class="btn" style="height:30px;padding:0 7px;border:none;color:${hasNote ? "var(--accent-hi)" : "var(--accent)"};opacity:${hasNote ? "1" : "0.75"};" title="${hasNote ? "Открыть связанную заметку" : "Создать заметку к записи"}" onclick="openLinkedNote('${r.id}')">${icoNote}</button>
+              <button class="btn" style="height:30px;padding:0 7px;border:none;color:var(--muted);" title="Дублировать" onclick="dupRow('${r.id}')">${icoCopy}</button>
+              <button class="btn" style="height:30px;padding:0 7px;border:none;color:var(--muted);" title="Удалить" onclick="delRow('${r.id}')">${icoDel}</button>
+            </td>
+          </tr>`;
+        }).join("");
+        const selRow = allRows.find((r) => r.id === state.sel?.rowId);
+        const selCol = cols.find((c) => c.key === state.sel?.key);
+        const compVal = selRow && selCol ? (selCol.key in selRow ? String(selRow[selCol.key] || "") : String(selRow.fields[selCol.key] || "")) : "";
+        const selNum = selRow ? visRows.findIndex((r) => r.id === selRow.id) + 1 : "—";
+
+        let composerHtml = `<p style="font-size:13px;color:var(--muted);padding:6px 0;">Кликните любую ячейку таблицы — здесь откроется полный текст заметок для чтения и правки.</p>`;
+        if (selRow && selCol) {
+          let fieldHtml = "";
+          if (selCol.type === "long") {
+            fieldHtml = `<textarea id="bottom-composer" rows="2" placeholder="${esc(selCol.ph || "")}" oninput="updateCellDirect('${selRow.id}','${selCol.key}',this.value)">${esc(compVal)}</textarea>`;
+          } else if (["text", "number", "rating"].includes(selCol.type)) {
+            fieldHtml = `<input id="bottom-composer" value="${esc(compVal)}" placeholder="${esc(selCol.ph || "")}" oninput="updateCellDirect('${selRow.id}','${selCol.key}',this.value)" onblur="finalizeCellInput('${selRow.id}','${selCol.key}',this.value)" />`;
+          } else {
+            fieldHtml = `<p style="font-size:13px;color:var(--muted);">Кликните по ячейке в таблице для изменения значения.</p>`;
+          }
+          composerHtml = `
+            <div class="composer-idx">${selNum}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px;">
+                <span>${esc(selCol.label)}${selRow.title ? " · " + esc(selRow.title) : ""}</span>
+                ${selCol.type === "long" ? `<span>${compVal.length} симв.</span>` : ""}
+              </div>
+              ${fieldHtml}
+            </div>
+          `;
+        }
+
+        const SHEET_ICONS = {
+          games: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>`,
+          series: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>`,
+          films: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>`,
+          other: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>`
+        };
+
+        const navTabs = SHEETS.map((sh) => {
+          const cnt = (state.journal.sheets[sh.id] || []).length;
+          return `<button class="sheet-tab ${sh.id === s ? "active" : ""}" title="${sh.hint}" onclick="switchSheet('${sh.id}')">${SHEET_ICONS[sh.id] || ""}${sh.label} <span style="font-size:12px;opacity:.75;">${cnt}</span></button>`;
+        }).join("");
+
+        return `
+          <div class="card-box">
+            <div class="stats-bar ${state.settings.statsAlign}">
+              <dl class="stats-list">
+                <div class="stat-item"><dt>На полке</dt><dd>${open}</dd></div>
+                <div class="stat-item"><dt>Сейчас</dt><dd>${now}</dd></div>
+                <div class="stat-item"><dt>Закрыто</dt><dd>${done}</dd></div>
+                <div class="stat-item"><dt>Потрачено</dt><dd>${spentHrs > 0 ? formatHours(spentHrs) : "—"}</dd></div>
+                <div class="stat-item"><dt>Ещё</dt><dd>${hasH ? formatHours(hrs) : "—"}</dd></div>
+              </dl>
+
+              <div class="progress-wrap" title="Закрыто ${done} из ${allRows.length} (${pct}%)">
+                <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+                <span class="progress-pct">${pct}%</span>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <input class="input-box" style="width:260px;" value="${esc(state.search)}" placeholder="Поиск по листу..." oninput="setSearch(this.value)" />
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">${filterBtns}</div>
+              <button class="btn primary" style="margin-left:auto;" onclick="addRow()">+ Новая строка</button>
+            </div>
+
+            <div class="table-wrap density-${state.settings.rowDensity}">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="pin-idx">
+                      <button style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--accent);" title="Настройка столбцов и плотности" onclick="openColsMenu(event)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></button>
+
+                    </th>
+                    ${thHtml}
+                    <th style="width:105px;min-width:105px;text-align:right;padding-right:10px;">Действия</th>
+                  </tr>
+                </thead>
+                <tbody>${tbodyHtml}</tbody>
+              </table>
+            </div>
+
+            <div class="composer">${composerHtml}</div>
+            <nav class="sheets-nav">${navTabs}</nav>
+          </div>
+        `;
+      }
+
+      function renderNotesView() {
+        const tagSet = new Set();
+        const rx = /(^|\s)#([а-яёa-z0-9_-]{2,25})/gi;
+        state.notes.forEach((n) => {
+          const txt = `${n.title || ""} ${(n.html || "").replace(/<[^>]+>/g, " ")}`;
+          let m;
+          while ((m = rx.exec(txt)) !== null) tagSet.add("#" + m[2].toLowerCase());
+        });
+        const tags = Array.from(tagSet).sort();
+
+        const list = state.notes.filter((n) => {
+          const txt = `${n.title || ""} ${(n.html || "").replace(/<[^>]+>/g, " ")}`.toLowerCase();
+          if (state.noteTag && !txt.includes(state.noteTag)) return false;
+          const q = state.noteSearch.trim().toLowerCase();
+          return !q || txt.includes(q);
+        });
+
+        const cur = state.notes.find((n) => n.id === state.activeNoteId);
+        const tagsHtml = tags.length ? `<div style="padding:8px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:5px;">${tags.map((t) => `<button class="btn ${state.noteTag === t ? "active" : ""}" style="height:24px;padding:0 8px;font-size:11px;border-radius:99px;" onclick="toggleNoteTag('${t}')">${t}</button>`).join("")}</div>` : "";
+
+        const itemsHtml = list.map((n) => {
+          const prev = (n.html || "").replace(/<[^>]+>/g, " ").trim();
+          return `<div style="padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;background:${n.id === state.activeNoteId ? "var(--raised)" : "transparent"};" onclick="selectNote('${n.id}')">
+            <div class="truncate" style="font-size:14px;font-weight:500;">${n.linkedRowId ? "🔗 " : ""}${esc(n.title.trim() || "Без названия")}</div>
+            <div class="truncate" style="font-size:12px;color:var(--muted);margin-top:3px;">${esc(prev || "Пустая заметка")}</div>
+          </div>`;
+        }).join("");
+
+        return `
+          <div class="notes-layout">
+            <aside class="notes-side">
+              <div style="padding:8px;border-bottom:1px solid var(--line);display:flex;gap:6px;">
+                <input class="input-box" style="flex:1;min-width:0;" value="${esc(state.noteSearch)}" placeholder="Поиск..." oninput="setNoteSearch(this.value)" />
+                <button class="btn primary" onclick="createNote()">+ Новая</button>
+              </div>
+              ${tagsHtml}
+              <div style="flex:1;overflow:auto;">${itemsHtml || '<p style="padding:16px;font-size:13px;color:var(--muted);">Нет заметок</p>'}</div>
+            </aside>
+            <section class="notes-main">
+              ${cur ? `
+                <div style="padding:6px 10px;border-bottom:1px solid var(--line);display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                  <button class="btn" style="height:30px;padding:0 9px;font-weight:700;" onmousedown="event.preventDefault()" onclick="fmtNote('bold')">B</button>
+                  <button class="btn" style="height:30px;padding:0 9px;font-style:italic;" onmousedown="event.preventDefault()" onclick="fmtNote('italic')">I</button>
+                  <button class="btn" style="height:30px;padding:0 9px;text-decoration:underline;" onmousedown="event.preventDefault()" onclick="fmtNote('underline')">U</button>
+                  <button class="btn" style="height:30px;padding:0 9px;" onmousedown="event.preventDefault()" onclick="fmtNote('formatBlock','<h2>')">H2</button>
+                  <button class="btn" style="height:30px;padding:0 9px;" onmousedown="event.preventDefault()" onclick="fmtNote('insertUnorderedList')">• Список</button>
+                  <button class="btn" style="height:30px;padding:0 9px;" onclick="document.getElementById('note-img-in').click()">🖼 Фото</button>
+                  <button class="btn" style="height:30px;padding:0 9px;margin-left:auto;color:#fda4af;" onclick="delCurrentNote()">Удалить</button>
+                  <input id="note-img-in" type="file" accept="image/*" style="display:none;" onchange="insertNoteImg(this.files)" />
+                </div>
+                <input value="${esc(cur.title)}" placeholder="Название заметки..." style="padding:12px 18px;border-bottom:1px solid var(--line);font-family:var(--font-serif);font-size:24px;" oninput="updateNoteTitle(this.value)" />
+                <div id="note-editor" class="note-body" contenteditable="true" data-placeholder="Пишите здесь... Перетащите сюда фото или используйте #хэштеги." oninput="updateNoteBody(this.innerHTML)" ondragover="event.preventDefault()" ondrop="handleNoteDrop(event)" onpaste="handleNotePaste(event)">${cur.html || ""}</div>
+
+              ` : `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;"><p style="font-family:var(--font-serif);font-size:24px;">Чистый лист</p><button class="btn primary" onclick="createNote()">+ Новая заметка</button></div>`}
+            </section>
+          </div>
+        `;
+      }
+      function closePortals() {
+        document.querySelectorAll(".portal-menu, .modal-bg").forEach((el) => el.remove());
+      }
+
+      window.addEventListener("mousedown", (e) => {
+        if (!e.target.closest(".portal-menu") && !e.target.closest(".modal-card")) closePortals();
+      });
+
+      function switchMode(m) { state.mode = m; persistAll(); render(); }
+      function switchSheet(s) { state.journal.active = s; state.sort = null; state.sel = null; persistAll(); render(); }
+      function setFilter(f) { state.filter = f; render(); }
+      function setSearch(v) { state.search = v; render(); }
+
+      function toggleSort(key) {
+        const descFirst = key === "priority" || key === "rating";
+        if (!state.sort || state.sort.key !== key) state.sort = { key, dir: descFirst ? "desc" : "asc" };
+        else if (descFirst) state.sort = state.sort.dir === "desc" ? { key, dir: "asc" } : null;
+        else state.sort = state.sort.dir === "asc" ? { key, dir: "desc" } : null;
+        render();
+      }
+
+      function handleCellClick(e, rowId, key, type) {
+        const wasSelected = state.sel?.rowId === rowId && state.sel?.key === key;
+        state.sel = { rowId, key };
+        if (type === "long") {
+          render();
+          document.getElementById("bottom-composer")?.focus();
+        } else if (wasSelected && ["text", "number", "rating"].includes(type)) {
+          startInlineEdit(rowId, key);
+        } else {
+          render();
+        }
+      }
+
+      function startInlineEdit(rowId, key) {
+        const s = state.journal.active;
+        const row = state.journal.sheets[s].find((r) => r.id === rowId);
+        const col = getActiveCols().find((c) => c.key === key);
+        if (!row || !col || !["text", "number", "rating"].includes(col.type)) return;
+
+        const td = document.querySelector(`td[data-cell="${rowId}:${key}"]`);
+        if (!td) return;
+        const curVal = key in row ? String(row[key] || "") : String(row.fields[key] || "");
+        const fallbackSug = key === "platform" ? PLATFORMS : key === "genre" ? GENRES : (key === "service" || key === "where") ? SERVICES : key === "kind" ? KINDS : null;
+        const baseSug = [...(fallbackSug || []), ...(col.sug || []), ...(col.suggestions || [])];
+        const pool = baseSug.length ? Array.from(new Set([...baseSug, ...state.journal.sheets[s].map((x) => x.fields[key]).filter(Boolean)])) : [];
+
+
+        td.innerHTML = `<input id="inline-ed" value="${esc(curVal)}" placeholder="${esc(col.ph || "")}" style="position:absolute;inset:0;width:100%;height:100%;background:var(--raised);padding:0 10px;font-size:14px;" />`;
+        const inp = document.getElementById("inline-ed");
+        inp.focus();
+        inp.select();
+
+        let dropdown = null;
+        let pickedFromMenu = false;
+
+        const renderSug = () => {
+          if (dropdown) dropdown.remove();
+          if (!baseSug.length) return;
+          const q = inp.value.trim().toLowerCase();
+          const list = (q ? pool.filter((o) => o.toLowerCase().includes(q)) : pool).slice(0, 35);
+          if (!list.length) return;
+          const rect = td.getBoundingClientRect();
+          const openUp = window.innerHeight - rect.bottom < 220 && rect.top > 220;
+          dropdown = document.createElement("div");
+          dropdown.className = "portal-menu";
+          dropdown.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 200)) + "px";
+          dropdown.style.width = Math.max(rect.width, 180) + "px";
+          if (openUp) dropdown.style.bottom = (window.innerHeight - rect.top + 4) + "px";
+          else dropdown.style.top = (rect.bottom + 4) + "px";
+          dropdown.innerHTML = list.map((o) => `<button type="button" class="portal-item" data-val="${esc(o)}">${esc(o)}</button>`).join("");
+          dropdown.querySelectorAll(".portal-item").forEach((btn) => {
+            btn.addEventListener("mousedown", (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              pickedFromMenu = true;
+              const chosen = btn.getAttribute("data-val");
+              if (dropdown) dropdown.remove();
+              updateCellDirect(rowId, key, chosen);
+              render();
+            });
+          });
+          document.body.appendChild(dropdown);
+        };
+
+        if (baseSug.length) renderSug();
+        inp.oninput = () => { if (baseSug.length) renderSug(); };
+        inp.onkeydown = (ev) => {
+          if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); inp.blur(); }
+        };
+        inp.onblur = () => {
+          if (dropdown) dropdown.remove();
+          if (pickedFromMenu) return;
+          finalizeCellInput(rowId, key, inp.value);
+        };
+      }
+
+      function finishInline(rowId, key, picked) {
+        closePortals();
+        updateCellDirect(rowId, key, picked);
+        render();
+      }
+
+      function finalizeCellInput(rowId, key, rawVal) {
+        const s = state.journal.active;
+        const col = getActiveCols().find((c) => c.key === key);
+        let val = rawVal;
+        if (col?.unit) val = parseSmartTime(val, col.unit);
+        else if (col?.sug) {
+          const pool = Array.from(new Set([...col.sug, ...state.journal.sheets[s].map((x) => x.fields[key]).filter(Boolean)]));
+          val = smartMatchValue(val, pool);
+        }
+        updateCellDirect(rowId, key, val);
+        render();
+      }
+
+      function updateCellDirect(rowId, key, val) {
+        const s = state.journal.active;
+        state.journal.sheets[s] = state.journal.sheets[s].map((r) => {
+          if (r.id !== rowId) return r;
+          if (key === "title") return { ...r, title: val };
+          if (key === "description") return { ...r, description: val };
+          if (key === "notes") return { ...r, notes: val };
+          if (key === "rating") {
+            const n = Number(String(val).replace(",", "."));
+            return { ...r, rating: Number.isFinite(n) && String(val).trim() ? Math.min(10, Math.max(0, Math.round(n))) : 0 };
+          }
+          if (key === "status") {
+            if (val === "done" && r.status !== "done") { state.flashRowId = rowId; setTimeout(() => { state.flashRowId = null; }, 700); }
+            return { ...r, status: val };
+          }
+          return { ...r, fields: { ...r.fields, [key]: val } };
+        });
+        persistAll();
+      }
+
+      function toggleDone(rowId) {
+        const row = state.journal.sheets[state.journal.active].find((r) => r.id === rowId);
+        if (row) { updateCellDirect(rowId, "status", row.status === "done" ? "queue" : "done"); render(); }
+      }
+
+      function cyclePriority(rowId) {
+        const s = state.journal.active;
+        state.journal.sheets[s] = state.journal.sheets[s].map((r) => (r.id === rowId ? { ...r, priority: (r.priority + 1) % 6 } : r));
+        persistAll();
+        render();
+      }
+
+      function addRow() {
+        const s = state.journal.active;
+        const r = mkRow(crypto.randomUUID(), {});
+        state.journal.sheets[s].push(r);
+        state.filter = "all";
+        state.search = "";
+        state.sel = { rowId: r.id, key: "title" };
+        persistAll();
+        render();
+        startInlineEdit(r.id, "title");
+      }
+
+      function dupRow(rowId) {
+        const s = state.journal.active;
+        const list = state.journal.sheets[s];
+        const i = list.findIndex((r) => r.id === rowId);
+        if (i < 0) return;
+        const copy = { ...list[i], id: crypto.randomUUID(), title: list[i].title ? list[i].title + " (копия)" : "", fields: { ...list[i].fields } };
+        list.splice(i + 1, 0, copy);
+        persistAll();
+        render();
+      }
+
+      function delRow(rowId) {
+        const s = state.journal.active;
+        state.journal.sheets[s] = state.journal.sheets[s].filter((r) => r.id !== rowId);
+        if (state.sel?.rowId === rowId) state.sel = null;
+        persistAll();
+        toast("Строка удалена");
+        render();
+      }
+
+      function startColResize(e, colKey, startW) {
+        e.preventDefault(); e.stopPropagation();
+        const startX = e.clientX, s = state.journal.active;
+        const onMove = (ev) => {
+          state.journal.colWidths[`${s}:${colKey}`] = Math.max(64, Math.min(720, startW + (ev.clientX - startX)));
+          render();
+        };
+        const onUp = () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); persistAll(); };
+        window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onUp);
+      }
+
+      function startRowResize(e, rowId) {
+        e.preventDefault(); e.stopPropagation();
+        const startY = e.clientY, tr = e.target.closest("tr"), startH = tr ? tr.getBoundingClientRect().height : 46;
+        const onMove = (ev) => {
+          state.journal.rowHeights[rowId] = Math.max(36, Math.min(360, startH + (ev.clientY - startY)));
+          render();
+        };
+        const onUp = () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); persistAll(); };
+        window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onUp);
+      }
+
+      function openStatusMenu(e, rowId) {
+        closePortals();
+        const rect = e.target.getBoundingClientRect();
+        const m = document.createElement("div");
+        m.className = "portal-menu";
+        m.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 230)) + "px";
+        m.style.top = (rect.top - 4) + "px";
+        m.style.transform = "translateY(-100%)";
+        m.style.width = "220px";
+        m.innerHTML = STATUSES.map((st) => `<button class="portal-item" style="flex-direction:column;align-items:flex-start;" onclick="updateCellDirect('${rowId}','status','${st.id}');closePortals();render();"><strong>${st.label}</strong><span style="font-size:11px;color:var(--muted);">${st.hint}</span></button>`).join("");
+        document.body.appendChild(m);
+      }
+
+      function openColsMenu(e) {
+        e.stopPropagation(); closePortals();
+        const cols = getActiveCols(), s = state.journal.active;
+        const m = document.createElement("div");
+        m.className = "portal-menu";
+        m.style.left = "20px"; m.style.top = "140px"; m.style.width = "300px"; m.style.maxHeight = "420px"; m.style.padding = "12px";
+        const pills = cols.map((c) => {
+          const lock = c.key === "title" || c.key === "status";
+          return `<span class="btn" style="height:28px;font-size:12px;padding:0 8px;">${esc(c.label)}${lock ? "" : ` <b onclick="removeCol('${c.key}')" style="margin-left:4px;cursor:pointer;">×</b>`}</span>`;
+        }).join("");
+        m.innerHTML = `
+          <div style="font-weight:600;margin-bottom:8px;">Вид таблицы и столбцы</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Плотность строк</div>
+          <div style="display:flex;gap:4px;margin-bottom:10px;">
+            ${[["compact","Компакт"],["normal","Обычный"],["spacious","Просторно"]].map(([id,lbl]) => `<button class="btn ${state.settings.rowDensity===id?"active":""}" style="flex:1;height:30px;justify-content:center;font-size:12px;" onclick="state.settings.rowDensity='${id}';persistAll();closePortals();render();">${lbl}</button>`).join("")}
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Новый столбец</div>
+          <div style="display:flex;gap:4px;margin-bottom:10px;">
+            <input id="new-col-name" class="input-box" style="flex:1;height:32px;font-size:12px;" placeholder="Название..." />
+            <button class="btn primary" style="height:32px;" onclick="addCustomCol()">+</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;">${pills}</div>
+          <button class="btn" style="width:100%;height:32px;justify-content:center;font-size:12px;" onclick="delete state.journal.layouts['${s}'];state.journal.colWidths={};state.journal.rowHeights={};persistAll();closePortals();render();">Сбросить размеры и столбцы</button>
+        `;
+        document.body.appendChild(m);
+      }
+
+      function addCustomCol() {
+        const inp = document.getElementById("new-col-name");
+        const label = inp?.value.trim();
+        if (!label) return;
+        const s = state.journal.active;
+        const cols = [...getActiveCols(), { key: "c_" + crypto.randomUUID().slice(0, 6), label, type: "text", w: 140 }];
+        state.journal.layouts[s] = cols;
+        persistAll(); closePortals(); render();
+      }
+
+      function removeCol(key) {
+        const s = state.journal.active;
+        state.journal.layouts[s] = getActiveCols().filter((c) => c.key !== key);
+        persistAll(); closePortals(); render();
+      }
+      async function openLinkedNote(rowId) {
+        const row = state.journal.sheets[state.journal.active].find((r) => r.id === rowId);
+        if (!row) return;
+        let note = state.notes.find((n) => n.linkedRowId === rowId);
+        if (!note) {
+          note = { id: crypto.randomUUID(), linkedRowId: rowId, title: row.title || "Без названия", html: row.notes ? `<p>${esc(row.notes)}</p>` : "", createdAt: Date.now(), updatedAt: Date.now() };
+          await dbNotePut(note);
+          state.notes.unshift(note);
+          toast(`Создана заметка для «${note.title}»`);
+        }
+        state.activeNoteId = note.id;
+        state.mode = "notes";
+        persistAll(); render();
+      }
+
+      async function createNote() {
+        const n = { id: crypto.randomUUID(), title: "", html: "", createdAt: Date.now(), updatedAt: Date.now() };
+        await dbNotePut(n);
+        state.notes.unshift(n);
+        state.activeNoteId = n.id;
+        persistAll(); render();
+      }
+
+      function selectNote(id) { state.activeNoteId = id; render(); }
+      function setNoteSearch(v) { state.noteSearch = v; render(); }
+      function toggleNoteTag(t) { state.noteTag = state.noteTag === t ? null : t; render(); }
+      function fmtNote(cmd, val = null) { document.execCommand(cmd, false, val); updateNoteBody(document.getElementById("note-editor")?.innerHTML || ""); }
+      function updateNoteTitle(v) { const n = state.notes.find((x) => x.id === state.activeNoteId); if (n) { n.title = v; n.updatedAt = Date.now(); dbNotePut(n); persistAll(); } }
+      function updateNoteBody(v) { const n = state.notes.find((x) => x.id === state.activeNoteId); if (n) { n.html = v; n.updatedAt = Date.now(); dbNotePut(n); persistAll(); } }
+      async function delCurrentNote() {
+        if (!state.activeNoteId) return;
+        await dbNoteDel(state.activeNoteId);
+        state.notes = state.notes.filter((n) => n.id !== state.activeNoteId);
+        state.activeNoteId = state.notes[0]?.id || null;
+        persistAll(); toast("Заметка удалена"); render();
+      }
+      function appendImageFileToNote(file) {
+        if (!file || !file.type.startsWith("image/")) return;
+        const r = new FileReader();
+        r.onload = () => {
+          const ed = document.getElementById("note-editor");
+          if (!ed) return;
+          ed.focus();
+          const ok = document.execCommand("insertHTML", false, `<img src="${r.result}" />`);
+          if (!ok) ed.insertAdjacentHTML("beforeend", `<p><img src="${r.result}" /></p>`);
+          updateNoteBody(ed.innerHTML);
+          render();
+        };
+        r.readAsDataURL(file);
+      }
+
+      function insertNoteImg(files) {
+        Array.from(files || []).forEach(appendImageFileToNote);
+        const inp = document.getElementById("note-img-in");
+        if (inp) inp.value = "";
+      }
+
+      function handleNoteDrop(e) {
+        const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith("image/"));
+        if (!files.length) return;
+        e.preventDefault();
+        files.forEach(appendImageFileToNote);
+      }
+
+      function handleNotePaste(e) {
+        const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith("image/"));
+        if (!files.length) return;
+        e.preventDefault();
+        files.forEach(appendImageFileToNote);
+      }
+
+
+      function clearImgSelection() {
+        if (activeImgEl) activeImgEl.classList.remove("img-selected");
+        if (imgGripEl) { imgGripEl.remove(); imgGripEl = null; }
+        activeImgEl = null;
+      }
+
+      function positionImgGrip() {
+        if (!activeImgEl || !imgGripEl) return;
+        const r = activeImgEl.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) { clearImgSelection(); return; }
+        imgGripEl.style.left = (r.right - 7) + "px";
+        imgGripEl.style.top = (r.bottom - 7) + "px";
+      }
+
+      document.addEventListener("click", (e) => {
+        const editor = document.getElementById("note-editor");
+        if (editor && editor.contains(e.target) && e.target.tagName === "IMG") {
+          clearImgSelection();
+          activeImgEl = e.target;
+          activeImgEl.classList.add("img-selected");
+          imgGripEl = document.createElement("div");
+          imgGripEl.className = "img-resize-grip";
+          document.body.appendChild(imgGripEl);
+          positionImgGrip();
+
+          imgGripEl.onmousedown = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const startX = ev.clientX;
+            const startW = activeImgEl.getBoundingClientRect().width;
+            const maxW = editor.clientWidth - 36;
+
+            const onMove = (mv) => {
+              const nextW = Math.max(60, Math.min(maxW, Math.round(startW + (mv.clientX - startX))));
+              activeImgEl.style.width = nextW + "px";
+              activeImgEl.style.height = "auto";
+              positionImgGrip();
+            };
+
+            const onUp = () => {
+              window.removeEventListener("mousemove", onMove);
+              window.removeEventListener("mouseup", onUp);
+              if (editor) updateNoteBody(editor.innerHTML);
+            };
+
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("mouseup", onUp);
+          };
+        } else if (!e.target.classList.contains("img-resize-grip")) {
+          clearImgSelection();
+        }
+      });
+
+      window.addEventListener("scroll", positionImgGrip, true);
+      window.addEventListener("resize", positionImgGrip);
+      function openSettingsModal() {
+        closePortals();
+        const bg = document.createElement("div");
+        bg.className = "modal-bg";
+        bg.onmousedown = () => bg.remove();
+        const presets = THEMES.map((t) => `<button class="btn" style="height:30px;font-size:12px;" onclick="state.settings.bg='${t.bg}';state.settings.surface='${t.surface}';state.settings.accent='${t.accent}';state.settings.fg='${t.fg}';applyTheme(state.settings);persistAll();openSettingsModal();"><span style="width:10px;height:10px;border-radius:50%;background:${t.accent};"></span>${t.label}</button>`).join("");
+        bg.innerHTML = `
+          <div class="modal-card" onmousedown="event.stopPropagation()">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+              <h2 style="font-family:var(--font-serif);font-size:24px;">Настройки</h2>
+              <button class="btn" style="height:32px;" onclick="closePortals()">Закрыть</button>
+            </div>
+            <div style="padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:14px;">
+              <div style="font-size:13px;font-weight:600;margin-bottom:4px;">Хранилище на ПК (автосохранение в файл)</div>
+              <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Подключите JSON-файл на диске, чтобы вся база писалась напрямую на компьютер, а не в кэш браузера.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <button class="btn primary" style="height:34px;" onclick="createFileOnPC();closePortals();">Создать файл на ПК</button>
+                <button class="btn" style="height:34px;" onclick="openFileFromPC();closePortals();">Открыть файл с ПК</button>
+                ${state.fsHandle ? `<button class="btn" style="height:34px;" onclick="disconnectFile();closePortals();">Отключить</button>` : ""}
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line);">
+                <button class="btn" style="height:32px;font-size:12px;" onclick="downloadJsonBackup();closePortals();">Скачать бэкап (.json)</button>
+                <button class="btn" style="height:32px;font-size:12px;" onclick="document.getElementById('backup-import-in').click();">Загрузить бэкап</button>
+                <input id="backup-import-in" type="file" accept=".json,application/json" style="display:none;" onchange="importJsonFromInput(this.files);closePortals();" />
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Позиция блока статистики</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px;">
+              ${[["left","Слева"],["center","По центру"],["right","Справа"]].map(([id,lbl]) => `<button class="btn ${state.settings.statsAlign===id?"active":""}" style="height:34px;justify-content:center;" onclick="state.settings.statsAlign='${id}';persistAll();render();openSettingsModal();">${lbl}</button>`).join("")}
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Пресеты тем</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">${presets}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+              ${[["bg","Фон"],["surface","Карточки"],["accent","Акцент"],["fg","Текст"]].map(([k,lbl]) => `<label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);">${lbl}<input type="color" value="${state.settings[k]}" onchange="state.settings['${k}']=this.value;applyTheme(state.settings);persistAll();" style="width:48px;height:30px;cursor:pointer;" /></label>`).join("")}
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+              ${[["full","На всё окно"],["wide","Широкая"],["normal","Обычная"],["narrow","Узкая"]].map(([id,lbl]) => `<button class="btn ${state.settings.width===id?"active":""}" style="height:32px;font-size:12px;" onclick="state.settings.width='${id}';applyTheme(state.settings);persistAll();openSettingsModal();">${lbl}</button>`).join("")}
+            </div>
+            <button class="btn" style="height:34px;" onclick="state.settings={...DEFAULT_SETTINGS};applyTheme(state.settings);persistAll();render();openSettingsModal();">Сбросить оформление</button>
+          </div>
+        `;
+        document.body.appendChild(bg);
+      }
+
+      function render() {
+        const prevWrap = document.querySelector(".table-wrap");
+        const savedTop = prevWrap ? prevWrap.scrollTop : 0;
+        const savedLeft = prevWrap ? prevWrap.scrollLeft : 0;
+
+        const root = document.getElementById("app");
+        const header = renderHeaderAndStats(state.journal.sheets[state.journal.active] || []);
+        const body = state.mode === "backlog" ? renderBacklogView() : renderNotesView();
+        root.innerHTML = `${header}<div class="page-frame">${body}</div>`;
+        updateFsBadge();
+
+        const nextWrap = document.querySelector(".table-wrap");
+        if (nextWrap) {
+          nextWrap.scrollTop = savedTop;
+          nextWrap.scrollLeft = savedLeft;
+        }
+      }
+
+
+      applyTheme(state.settings);
+      render();
+
+      (async () => {
+        state.notes = await dbNotesAll();
+        if (state.notes.length) state.activeNoteId = state.notes[0].id;
+        const h = await dbHandleGet();
+        if (h) {
+          state.fsHandle = h;
+          try {
+            const p = await h.queryPermission({ mode: "readwrite" });
+            state.fsStatus = p === "granted" ? "connected" : "needs_permission";
+          } catch { state.fsStatus = "needs_permission"; }
+        }
+        render();
+      })();
+            let activeImgEl = null;
+      let imgGripEl = null;
+
+      function clearImgSelection() {
+        if (activeImgEl) activeImgEl.style.outline = "";
+        if (imgGripEl) { imgGripEl.remove(); imgGripEl = null; }
+        activeImgEl = null;
+      }
+
+      function positionImgGrip() {
+        if (!activeImgEl || !imgGripEl) return;
+        const r = activeImgEl.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return;
+        imgGripEl.style.left = (r.right - 9) + "px";
+        imgGripEl.style.top = (r.bottom - 9) + "px";
+      }
+
+      function showGripFor(img, editor) {
+        if (imgGripEl) imgGripEl.remove();
+        activeImgEl = img;
+        activeImgEl.setAttribute("draggable", "false");
+        activeImgEl.style.outline = "2px solid var(--accent)";
+        activeImgEl.style.cursor = "grab";
+
+        imgGripEl = document.createElement("div");
+        imgGripEl.id = "opus-img-grip";
+        imgGripEl.style.cssText = "position:fixed;z-index:2147483647;width:18px;height:18px;background:var(--accent);border:2px solid var(--bg);border-radius:4px;cursor:nwse-resize;box-shadow:0 2px 10px rgba(0,0,0,0.8);";
+        document.body.appendChild(imgGripEl);
+        positionImgGrip();
+
+        imgGripEl.onmousedown = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const startX = ev.clientX;
+          const startW = activeImgEl.getBoundingClientRect().width;
+          const maxW = Math.max(200, editor.clientWidth - 20);
+
+          const onMove = (mv) => {
+            mv.preventDefault();
+            const nextW = Math.max(50, Math.min(maxW, Math.round(startW + (mv.clientX - startX))));
+            activeImgEl.style.width = nextW + "px";
+            activeImgEl.style.height = "auto";
+            positionImgGrip();
+          };
+          const onUp = () => {
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+            updateNoteBody(editor.innerHTML);
+            setTimeout(positionImgGrip, 10);
+          };
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
+        };
+      }
+
+      document.addEventListener("mousedown", (e) => {
+        if (e.target && e.target.id === "opus-img-grip") return;
+
+        const editor = document.getElementById("note-editor");
+        if (!editor) return;
+
+        if (editor.contains(e.target) && e.target.tagName === "IMG") {
+          e.preventDefault();
+          const img = e.target;
+          showGripFor(img, editor);
+          img.style.cursor = "grabbing";
+          editor.style.position = "relative";
+
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const startLeft = parseFloat(img.style.left || "0") || 0;
+          const startTop = parseFloat(img.style.top || "0") || 0;
+          let moved = false;
+
+          const onDragMove = (mv) => {
+            const dx = mv.clientX - startX;
+            const dy = mv.clientY - startY;
+            if (!moved && Math.hypot(dx, dy) < 4) return;
+            moved = true;
+            img.style.position = "relative";
+            img.style.left = Math.round(startLeft + dx) + "px";
+            img.style.top = Math.round(startTop + dy) + "px";
+            positionImgGrip();
+          };
+
+          const onDragUp = () => {
+            img.style.cursor = "grab";
+            window.removeEventListener("mousemove", onDragMove);
+            window.removeEventListener("mouseup", onDragUp);
+            if (moved) updateNoteBody(editor.innerHTML);
+            setTimeout(() => showGripFor(img, editor), 10);
+          };
+
+          window.addEventListener("mousemove", onDragMove);
+          window.addEventListener("mouseup", onDragUp);
+        } else if (!editor.contains(e.target) || e.target === editor) {
+          clearImgSelection();
+        }
+      }, true);
+
+      window.addEventListener("scroll", positionImgGrip, true);
+      window.addEventListener("resize", positionImgGrip);
+           (function initHeaderDino() {
+        let best = Number(localStorage.getItem("opus-dino-best") || 0);
+        let playing = false, dead = false, score = 0, speed = 2.6, frame = 0;
+        const GROUND_Y = 55;
+        let dino = { x: 22, y: 37, vy: 0, grounded: true };
+        let cacti = [], bullets = [], sparks = [], slashes = [], beams = [];
+        let minigunTimer = 0, nextGunScore = 250;
+        let boss = null, nextBossScore = 1000, bossLevel = 1, cursedTimer = 0;
+        let anomaly5k = false, anomaly10k = false, shakeFrames = 0;
+
+        function getAccent() {
+          return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#d7a35a";
+        }
+        function getMuted() {
+          return getComputedStyle(document.documentElement).getPropertyValue("--muted").trim() || "#b7b0a4";
+        }
+
+        function jump() {
+          if (!playing || dead) {
+            playing = true; dead = false; score = 0; speed = 2.6;
+            cacti = []; bullets = []; sparks = []; slashes = []; beams = [];
+            minigunTimer = 0; nextGunScore = 250;
+            boss = null; nextBossScore = 1000; bossLevel = 1; cursedTimer = 0;
+            anomaly5k = false; anomaly10k = false; shakeFrames = 0;
+            dino = { x: 22, y: 37, vy: 0, grounded: true };
+            return;
+          }
+          if (dino.grounded) { dino.vy = -7.2; dino.grounded = false; }
+        }
+
+        document.addEventListener("click", (e) => {
+          if (e.target && e.target.id === "dino-canvas") jump();
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if ((e.code === "Space" || e.code === "ArrowUp") && playing && !dead) {
+            if (document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA" && !document.activeElement?.isContentEditable) {
+              e.preventDefault();
+              jump();
+            }
+          }
+        });
+
+     let lastTickTime = 0;
+     function tick(now) {
+       requestAnimationFrame(tick);
+       if (!lastTickTime) lastTickTime = now;
+       const elapsed = now - lastTickTime;
+       if (elapsed < 14) return;
+       lastTickTime = now - (elapsed % 16.66);
+
+
+          const cv = document.getElementById("dino-canvas");
+          if (!cv) return;
+          const ctx = cv.getContext("2d");
+          const acc = getAccent(), mut = getMuted();
+
+          ctx.save();
+          if (shakeFrames > 0) {
+            shakeFrames--;
+            ctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
+          }
+          ctx.clearRect(-4, -4, cv.width + 8, cv.height + 8);
+          if (anomaly10k) {
+            ctx.fillStyle = "rgba(244, 63, 94, 0.08)";
+            ctx.fillRect(0, 0, cv.width, cv.height);
+          }
+
+          ctx.fillStyle = mut;
+          ctx.globalAlpha = 0.35;
+          ctx.fillRect(0, GROUND_Y, cv.width, 1);
+          ctx.globalAlpha = 1;
+
+          const hasMinigun = minigunTimer > 0 || boss !== null || anomaly10k;
+
+          if (playing && !dead) {
+            frame++;
+            if (!boss) score += anomaly10k ? 0.25 : 0.13;
+            speed = Math.min(6.8, 2.6 + score * 0.0014);
+
+            if (!anomaly5k && score >= 5000) {
+              anomaly5k = true;
+              shakeFrames = 25;
+              cursedTimer = Math.max(cursedTimer, 480);
+              minigunTimer = Math.max(minigunTimer, 480);
+            }
+            if (!anomaly10k && score >= 9999) {
+              anomaly10k = true;
+              shakeFrames = 45;
+              cursedTimer = 999999;
+            }
+
+            if (!boss && !anomaly10k && score >= nextGunScore) {
+              minigunTimer = 240;
+              nextGunScore += 250;
+            }
+            if (minigunTimer > 0) minigunTimer--;
+            if (cursedTimer > 0 && !anomaly10k) cursedTimer--;
+
+            if (!boss && score >= nextBossScore) {
+              cacti = [];
+              const hpPool = 90 + (bossLevel - 1) * 35;
+              boss = { x: cv.width - 42, y: 24, hp: hpPool, maxHp: hpPool, dir: 1, cd: 55, lvl: bossLevel };
+            }
+
+            dino.vy += 0.45;
+            dino.y += dino.vy;
+            if (dino.y >= 37) { dino.y = 37; dino.vy = 0; dino.grounded = true; }
+
+            if (!boss) {
+              const gap = hasMinigun ? (85 + Math.random() * 65) : (175 + Math.random() * 95);
+              if (!cacti.length || cacti[cacti.length - 1].x < cv.width - gap) {
+                cacti.push({ x: cv.width + 10, w: Math.random() > 0.5 ? 8 : 13, h: Math.random() > 0.4 ? 17 : 13 });
+              }
+            }
+
+            if (hasMinigun && frame % (anomaly10k ? 2 : 4) === 0) {
+              bullets.push({ x: dino.x + 25, y: Math.round(dino.y) + 9 + (Math.random() * 4 - 2) });
+              if (anomaly10k) {
+                bullets.push({ x: dino.x + 25, y: Math.round(dino.y) + 4 });
+                bullets.push({ x: dino.x + 25, y: Math.round(dino.y) + 14 });
+              }
+            }
+
+            if (anomaly5k && !anomaly10k && frame % 95 === 0) {
+              beams.push({ x: 65 + Math.random() * (cv.width - 95), warn: 32, life: 12 });
+            }
+
+            bullets.forEach((b) => { b.x += 10; });
+            bullets = bullets.filter((b) => b.x < cv.width + 10);
+
+            if (boss) {
+              boss.y += boss.dir * (0.55 + Math.min(0.4, (boss.lvl - 1) * 0.1));
+              if (boss.y < 14) { boss.y = 14; boss.dir = 1; }
+              if (boss.y > 32) { boss.y = 32; boss.dir = -1; }
+
+              boss.cd--;
+              if (boss.cd <= 0) {
+                slashes.push({ x: boss.x - 4, y: GROUND_Y - 12, w: 8, h: 12 });
+                const minCd = Math.max(38, 62 - (boss.lvl - 1) * 6);
+                boss.cd = minCd + Math.floor(Math.random() * 24);
+              }
+
+              for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                if (b.x + 5 >= boss.x && b.x <= boss.x + 18 && b.y >= boss.y && b.y <= boss.y + 22) {
+                  bullets.splice(i, 1);
+                  boss.hp--;
+                  for (let p = 0; p < 4; p++) {
+                    sparks.push({ x: boss.x + 4, y: b.y, vx: -Math.random() * 3, vy: (Math.random() - 0.5) * 3, life: 10 });
+                  }
+                  if (boss.hp <= 0) {
+                    for (let p = 0; p < 28; p++) {
+                      sparks.push({ x: boss.x + 8, y: boss.y + 10, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.7) * 5, life: 24 });
+                    }
+                    boss = null;
+                    bossLevel++;
+                    shakeFrames = 14;
+                    minigunTimer = 600;
+                    cursedTimer = 600;
+                    score += 300;
+                    nextBossScore = Math.floor(score / 1000 + 1) * 1000;
+                    nextGunScore = Math.ceil((score + 1) / 250) * 250;
+                    break;
+                  }
+                }
+              }
+            }
+            slashes.forEach((sl) => { sl.x -= (4.3 + Math.min(1.5, (bossLevel - 1) * 0.25)); });
+            slashes = slashes.filter((sl) => sl.x + sl.w > -10);
+            for (const sl of slashes) {
+              if (dino.x + 13 > sl.x + 2 && dino.x + 2 < sl.x + sl.w - 2 && dino.y + 18 > sl.y + 2) dead = true;
+            }
+
+            cacti.forEach((c) => { c.x -= speed; });
+            for (let i = cacti.length - 1; i >= 0; i--) {
+              const c = cacti[i];
+              const hitIdx = bullets.findIndex((b) => b.x + 5 >= c.x && b.x <= c.x + c.w && b.y >= GROUND_Y - c.h - 2);
+              if (hitIdx !== -1) {
+                bullets.splice(hitIdx, 1);
+                for (let p = 0; p < 8; p++) {
+                  sparks.push({ x: c.x + c.w / 2, y: GROUND_Y - c.h / 2, vx: (Math.random() - 0.3) * 4, vy: -Math.random() * 3.5, life: 14 });
+                }
+                cacti.splice(i, 1);
+                score += 1;
+              }
+            }
+            cacti = cacti.filter((c) => c.x + c.w > -10);
+
+            for (const c of cacti) {
+              if (dino.x + 13 > c.x + 2 && dino.x + 2 < c.x + c.w - 2 && dino.y + 18 > GROUND_Y - c.h) dead = true;
+            }
+
+            if (dead && Math.floor(score) > best) {
+              best = Math.floor(score);
+              localStorage.setItem("opus-dino-best", best);
+            }
+          }
+
+          beams.forEach((bm) => {
+            if (bm.warn > 0) {
+              bm.warn--;
+              ctx.fillStyle = "rgba(168, 85, 247, 0.35)";
+              ctx.fillRect(Math.round(bm.x), 0, 2, GROUND_Y);
+            } else if (bm.life > 0) {
+              bm.life--;
+              ctx.fillStyle = "#c084fc";
+              ctx.fillRect(Math.round(bm.x) - 3, 0, 8, GROUND_Y);
+              ctx.fillStyle = "#f8fafc";
+              ctx.fillRect(Math.round(bm.x) - 1, 0, 4, GROUND_Y);
+              cacti = cacti.filter((c) => Math.abs(c.x - bm.x) > 14);
+            }
+          });
+          beams = beams.filter((bm) => bm.warn > 0 || bm.life > 0);
+
+          sparks.forEach((s) => { s.x += s.vx; s.y += s.vy; s.vy += 0.25; s.life--; });
+          sparks = sparks.filter((s) => s.life > 0);
+          ctx.fillStyle = cursedTimer > 0 ? "#a855f7" : acc;
+          sparks.forEach((s) => { ctx.fillRect(Math.round(s.x), Math.round(s.y), 2, 2); });
+
+          ctx.fillStyle = cursedTimer > 0 ? "#f43f5e" : "#fcd34d";
+          bullets.forEach((b) => { ctx.fillRect(Math.round(b.x), Math.round(b.y), 6, 2); });
+
+          ctx.fillStyle = "#f43f5e";
+          slashes.forEach((sl) => {
+            ctx.fillRect(Math.round(sl.x), Math.round(sl.y), sl.w, sl.h);
+            ctx.fillStyle = "#fda4af";
+            ctx.fillRect(Math.round(sl.x) + 2, Math.round(sl.y) + 2, 3, sl.h - 4);
+            ctx.fillStyle = "#f43f5e";
+          });
+
+          const dy = Math.round(dino.y);
+          const leg = playing && !dead && dino.grounded ? (Math.floor(frame / 5) % 2) : 0;
+
+          if (cursedTimer > 0) {
+            if (frame % 3 === 0) {
+              sparks.push({ x: dino.x + Math.random() * 14, y: dy + Math.random() * 16, vx: -1.5, vy: -Math.random() * 1.5, life: 10 });
+            }
+            ctx.fillStyle = "#09090b";
+            ctx.fillRect(dino.x + 2, dy + 6, 12, 9);
+            ctx.fillRect(dino.x - 2, dy + 8, 5, 6);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(dino.x + 6, dy - 1, 10, 4);
+            ctx.fillRect(dino.x + 13, dy + 2, 4, 3);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.fillRect(dino.x + 7, dy + 3, 8, 4);
+            ctx.fillStyle = "#f43f5e";
+            ctx.fillRect(dino.x + 12, dy + 3, 2, 2);
+            ctx.fillStyle = "#18181b";
+            ctx.fillRect(dino.x + 4 + leg * 2, dy + 14, 2, 4);
+            ctx.fillRect(dino.x + 10 - leg * 2, dy + 14, 2, 4);
+          } else {
+            ctx.fillStyle = acc;
+            ctx.fillRect(dino.x + 7, dy, 9, 7);
+            ctx.fillRect(dino.x + 3, dy + 7, 10, 7);
+            ctx.fillRect(dino.x, dy + 9, 4, 4);
+            ctx.fillRect(dino.x + 4 + leg * 2, dy + 14, 2, 4);
+            ctx.fillRect(dino.x + 10 - leg * 2, dy + 14, 2, 4);
+          }
+
+          if (hasMinigun) {
+            ctx.fillStyle = mut;
+            ctx.fillRect(dino.x + 11, dy + 8, 13, 5);
+            const spin = frame % 2 === 0 ? 0 : 1;
+            ctx.fillRect(dino.x + 16, dy + 8 + spin, 9, 1);
+            ctx.fillRect(dino.x + 16, dy + 11 + spin, 9, 1);
+            if (playing && !dead && frame % 4 < 2) {
+              ctx.fillStyle = cursedTimer > 0 ? "#f43f5e" : "#fcd34d";
+              ctx.fillRect(dino.x + 25, dy + 7, 4, 6);
+            }
+          }
+
+          if (boss) {
+            const bx = Math.round(boss.x), by = Math.round(boss.y);
+            ctx.fillStyle = "#be123c";
+            const wing = Math.sin(frame * 0.15) * 2;
+            ctx.fillRect(bx + 12, by + 3 + wing, 8, 13);
+            ctx.fillStyle = "#f59e0b";
+            ctx.fillRect(bx + 5, by, 7, 6);
+            ctx.fillRect(bx + 11, by - 2, 4, 3);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.fillRect(bx + 5, by + 6, 7, 11);
+            ctx.fillRect(bx + 6, by + 17, 2, 5);
+            ctx.fillRect(bx + 9, by + 17, 2, 5);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(bx - 11, by + 10, 16, 1.5);
+          }
+
+          ctx.fillStyle = mut;
+          cacti.forEach((c) => { ctx.fillRect(Math.round(c.x), GROUND_Y - c.h, c.w, c.h); });
+
+          if (boss) {
+            ctx.fillStyle = "#881337";
+            ctx.fillRect(8, 6, 130, 5);
+            ctx.fillStyle = "#f43f5e";
+            ctx.fillRect(8, 6, Math.round(130 * (boss.hp / boss.maxHp)), 5);
+            ctx.font = "bold 9px monospace";
+            ctx.textAlign = "left";
+            ctx.fillStyle = "#fda4af";
+            ctx.fillText(`MALENIA · PHASE ${boss.lvl}`, 8, 20);
+          } else if (minigunTimer > 0 && playing && !dead && !anomaly10k) {
+            ctx.fillStyle = mut;
+            ctx.globalAlpha = 0.25;
+            ctx.fillRect(8, 6, 80, 4);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = cursedTimer > 0 ? "#a855f7" : acc;
+            ctx.fillRect(8, 6, Math.round(80 * (minigunTimer / (cursedTimer > 0 ? 600 : 240))), 4);
+          }
+
+          ctx.font = "11px monospace";
+          ctx.textAlign = "right";
+          ctx.fillStyle = anomaly10k ? "#f43f5e" : boss ? "#fda4af" : cursedTimer > 0 ? "#c084fc" : hasMinigun ? acc : mut;
+          const st = String(Math.floor(score)).padStart(4, "0");
+          const hi = String(best).padStart(4, "0");
+          const prefix = anomaly10k ? "GODLIKE · " : cursedTimer > 0 ? "1000-7 · " : "";
+          ctx.fillText(dead ? `YOU DIED · ${st}` : playing ? `${prefix}HI ${hi}  ${st}` : `PLAY · HI ${hi}`, cv.width - 8, 14);
+          ctx.restore();
+        }
+        requestAnimationFrame(tick);
+      })();
+
+    </script>
+  </body>
+</html>
