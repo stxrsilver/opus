@@ -307,8 +307,8 @@
         { id: "dropped", label: "Брошено" }
       ];
 
-      const PLATFORMS = ["PC", "Steam", "PS5", "PS4", "Xbox", "Switch", "GOG", "Epic Games", "iOS", "Android"];
-      const SERVICES = ["Кинопоиск", "Netflix", "Okko", "Wink", "Amediateka", "Apple TV", "YouTube", "Иви", "Кино", "VK Видео"];
+      const PLATFORMS = ["PC", "Steam", "PS5", "PS4", "Xbox", "Switch", "GOG", "Epic Games", "iOS", "Android", "пиратим."];
+      const SERVICES = ["Кинопоиск", "Netflix", "Okko", "Wink", "Amediateka", "Apple TV", "YouTube", "Иви", "Кино", "VK Видео", "пиратим."];
       const GENRES = [
         "Экшн-RPG", "RPG с открытым миром", "Пошаговая RPG", "JRPG", "RPG",
         "Шутер от первого лица (FPS)", "Шутер от третьего лица (TPS)", "Тактический шутер",
@@ -316,7 +316,8 @@
         "Roguelike", "Roguelite", "Метроидвания", "Соулслайк",
         "Симулятор", "Хоррор", "Визуальная новелла", "Платформер",
         "Выживание (Survival)", "Песочница (Sandbox)", "Квест / Адвенчура",
-        "Головоломка", "Драма", "Триллер", "Комедия", "Фантастика", "Детектив"
+        "Головоломка", "Драма", "Триллер", "Комедия", "Фантастика", "Детектив", "Боевик", "Приключения", "Криминал", "Документальный",
+        "Философия", "Сёнен", "Повседневность", "Романтика", "Новелла", "Комикс", "Биография", "Исекай", "Психологический", "Спорт (фу)"
       ];
       const KINDS = ["Книга", "Подкаст", "Аниме", "Манга", "Комикс", "Спектакль", "Видео", "Курс"];
 
@@ -377,8 +378,20 @@
         { id: "paper", label: "Тёплая бумага", bg: "#f6f2e9", surface: "#ebe5d8", accent: "#b85d19", fg: "#1f1c18" },
         { id: "oled", label: "OLED-ночь", bg: "#000000", surface: "#111113", accent: "#38bdf8", fg: "#f4f4f5" },
         { id: "forest", label: "Оливковый лес", bg: "#101714", surface: "#18221e", accent: "#6ee7b7", fg: "#ecfdf5" },
-        { id: "sunset", label: "Неоновый закат", bg: "#14101d", surface: "#1e182b", accent: "#f472b6", fg: "#fdf2f8" }
+        { id: "sunset", label: "Неоновый закат", bg: "#14101d", surface: "#1e182b", accent: "#f472b6", fg: "#fdf2f8" },
+        { id: "nord", label: "Северный фьорд", bg: "#13171f", surface: "#1c222d", accent: "#88c0d0", fg: "#eceff4" },
+        { id: "velvet", label: "Тёмный бархат", bg: "#160d11", surface: "#22141a", accent: "#fb7185", fg: "#ffe4e6" },
+        { id: "cyber", label: "Ночной неон", bg: "#0b0e17", surface: "#141a29", accent: "#facc15", fg: "#e2e8f0" },
+        { id: "emerald", label: "Изумруд и золото", bg: "#0b1411", surface: "#12211c", accent: "#eab308", fg: "#ecfdf5" },
+        { id: "latte", label: "Кофейный латте", bg: "#f2ebe1", surface: "#e5dccf", accent: "#8c583a", fg: "#2b211a" },
+        { id: "dracula", label: "Ночной вампир", bg: "#14131c", surface: "#1e1c2a", accent: "#bd93f9", fg: "#f8f8f2" },
+        { id: "crimson", label: "Алый клинок", bg: "#120c0e", surface: "#1c1215", accent: "#ef4444", fg: "#fef2f2" },
+        { id: "sakura", label: "Цветущая сакура", bg: "#faf5f7", surface: "#f1e6eb", accent: "#db2777", fg: "#271720" },
+        { id: "matrix", label: "Зелёный терминал", bg: "#090f0b", surface: "#101a13", accent: "#22c55e", fg: "#dcfce7" },
+        { id: "graphite", label: "Холодный графит", bg: "#141517", surface: "#1e2024", accent: "#94a3b8", fg: "#f1f5f9" }
+
       ];
+
 
       const DEFAULT_SETTINGS = {
         bg: "#12110f", surface: "#1c1a17", accent: "#d7a35a", fg: "#f3efe6",
@@ -1157,7 +1170,7 @@
             <button style="width:100%;height:100%;padding:0 10px;text-align:left;display:flex;align-items:center;" onclick="toggleSort('${c.key}')">
               <span class="truncate">${esc(c.label)}${arrow}</span>
             </button>
-            <div class="resizer-x" onmousedown="startColResize(event, '${c.key}', ${w})"></div>
+            <div class="resizer-x" draggable="false" onmousedown="startColResize(event, '${c.key}', ${w})"></div>
           </th>`;
         }).join("");
 
@@ -1729,8 +1742,6 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         files.forEach(appendImageFileToNote);
       }
 
-      window.addEventListener("scroll", positionImgGrip, true);
-      window.addEventListener("resize", positionImgGrip);
       function showWelcomeStorageModal() {
         if (state.fsStatus === "connected" || sessionStorage.getItem("opus-welcome-dismissed")) return;
         if (document.getElementById("opus-welcome-modal")) return;
@@ -1775,6 +1786,32 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
       function dismissWelcomeModal() {
         sessionStorage.setItem("opus-welcome-dismissed", "1");
         document.getElementById("opus-welcome-modal")?.remove();
+      }
+      let themesDrawerOpen = false;
+
+            function saveCustomTheme() {
+        const inp = document.getElementById("custom-theme-name");
+        const label = (inp?.value || "").trim() || ("Мой стиль #" + ((state.settings.customThemes?.length || 0) + 1));
+        const list = Array.isArray(state.settings.customThemes) ? [...state.settings.customThemes] : [];
+        list.push({ id: "c_" + Date.now(), label, bg: state.settings.bg, surface: state.settings.surface, accent: state.settings.accent, fg: state.settings.fg });
+        state.settings.customThemes = list;
+        themesDrawerOpen = true;
+        persistAll();
+        toast(`Стиль «${label}» сохранён`);
+        openSettingsModal();
+      }
+
+      function applyCustomTheme(id) {
+        const t = (state.settings.customThemes || []).find((x) => x.id === id);
+        if (!t) return;
+        state.settings.bg = t.bg; state.settings.surface = t.surface;
+        state.settings.accent = t.accent; state.settings.fg = t.fg;
+        applyTheme(state.settings); persistAll(); openSettingsModal();
+      }
+
+      function deleteCustomTheme(id) {
+        state.settings.customThemes = (state.settings.customThemes || []).filter((x) => x.id !== id);
+        persistAll(); openSettingsModal();
       }
 
       function openSettingsModal() {
@@ -1823,15 +1860,36 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px;">
               ${[["left","Слева"],["center","По центру"],["right","Справа"]].map(([id,lbl]) => `<button class="btn ${state.settings.statsAlign===id?"active":""}" style="height:34px;justify-content:center;" onclick="state.settings.statsAlign='${id}';persistAll();render();openSettingsModal();">${lbl}</button>`).join("")}
             </div>
-            <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Пресеты тем</div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">${presets}</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+            <div style="margin-bottom:14px;">
+              <button class="btn" style="width:100%;height:34px;justify-content:space-between;padding:0 12px;" onclick="themesDrawerOpen=!themesDrawerOpen;openSettingsModal();">
+                <span>🎨 Готовые и мои стили (${THEMES.length + (state.settings.customThemes?.length || 0)})</span>
+                <span style="font-size:11px;opacity:0.75;">${themesDrawerOpen ? "▲ Свернуть" : "▼ Выбрать"}</span>
+              </button>
+              ${themesDrawerOpen ? `
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);">
+                  ${state.settings.customThemes?.length ? `
+                    <div style="font-size:11px;color:var(--muted);">Мои сохранённые стили</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                      ${state.settings.customThemes.map((t) => `<span class="btn" style="height:30px;font-size:12px;padding:0 8px;gap:6px;"><span style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" onclick="applyCustomTheme('${t.id}')"><span style="width:10px;height:10px;border-radius:50%;background:${t.accent};"></span>${esc(t.label)}</span><b onclick="deleteCustomTheme('${t.id}')" style="margin-left:2px;cursor:pointer;opacity:0.7;" title="Удалить">×</b></span>`).join("")}
+                    </div>
+                  ` : ""}
+                  <div style="font-size:11px;color:var(--muted);">Стандартные пресеты</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;">${presets}</div>
+                </div>
+              ` : ""}
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
               ${[["bg","Фон"],["surface","Карточки"],["accent","Акцент"],["fg","Текст"]].map(([k,lbl]) => `<label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);">${lbl}<input type="color" value="${state.settings[k]}" onchange="state.settings['${k}']=this.value;applyTheme(state.settings);persistAll();" style="width:48px;height:30px;cursor:pointer;" /></label>`).join("")}
             </div>
+            <div style="display:flex;gap:6px;margin-bottom:14px;">
+              <input id="custom-theme-name" class="input-box" style="flex:1;height:32px;font-size:12px;" placeholder="Название своего стиля..." />
+              <button class="btn primary" style="height:32px;font-size:12px;" onclick="saveCustomTheme()">+ Сохранить стиль</button>
+            </div>
+
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
               ${[["full","На всё окно"],["wide","Широкая"],["normal","Обычная"],["narrow","Узкая"]].map(([id,lbl]) => `<button class="btn ${state.settings.width===id?"active":""}" style="height:32px;font-size:12px;" onclick="state.settings.width='${id}';applyTheme(state.settings);persistAll();openSettingsModal();">${lbl}</button>`).join("")}
             </div>
-            <button class="btn" style="height:34px;" onclick="state.settings={...DEFAULT_SETTINGS};applyTheme(state.settings);persistAll();render();openSettingsModal();">Сбросить оформление</button>
+            <button class="btn" style="height:34px;" onclick="state.settings={...DEFAULT_SETTINGS,customThemes:state.settings.customThemes||[]}; applyTheme(state.settings);persistAll();render();openSettingsModal();">Сбросить оформление</button>
           </div>
         `;
         document.body.appendChild(bg);
