@@ -146,6 +146,108 @@
       .note-body:empty:before { content: attr(data-placeholder); color: var(--muted); }
       .note-body img { max-width: 100%; border-radius: 6px; margin: 10px 0; }
       .toast { position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%); z-index: 9999; background: var(--surface); border: 1px solid var(--accent); padding: 8px 16px; border-radius: 6px; font-size: 13px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
+            @media (max-width: 768px) {
+        header {
+          padding: 10px 12px 6px;
+          gap: 8px;
+        }
+        header > div:first-child {
+          position: static !important;
+          width: 100%;
+          justify-content: center;
+          order: 2;
+        }
+        #dino-canvas {
+          width: 100% !important;
+          max-width: 340px;
+          height: 54px;
+        }
+        .header-actions {
+          position: static !important;
+          width: 100%;
+          justify-content: space-between;
+          order: 1;
+        }
+        .tabs {
+          order: 3;
+          width: 100%;
+        }
+        .tab-btn {
+          flex: 1;
+          padding: 0 10px;
+          font-size: 13px;
+        }
+        h1 {
+          display: none;
+        }
+        #app-ver-badge {
+          position: static !important;
+          order: 4;
+          font-size: 10px !important;
+          margin-top: -2px;
+        }
+
+        .card-box {
+          margin: 4px 8px 8px;
+        }
+        .stats-bar {
+          padding: 8px 10px;
+          gap: 8px;
+        }
+        .stats-list {
+          grid-template-columns: repeat(3, 1fr);
+          gap: 6px;
+        }
+        .stat-item {
+          padding: 4px 8px;
+        }
+        .stat-item dt {
+          font-size: 10px;
+        }
+        .stat-item dd {
+          font-size: 18px;
+        }
+
+        .toolbar {
+          padding: 8px 10px;
+          gap: 6px;
+        }
+        .toolbar .input-box {
+          width: 100% !important;
+          height: 34px;
+        }
+        .toolbar .btn {
+          height: 32px;
+          padding: 0 9px;
+          font-size: 12px;
+        }
+
+        .pin-title {
+          position: static !important;
+        }
+        .composer {
+          padding: 8px 10px;
+        }
+        .sheet-tab {
+          height: 38px;
+          padding: 0 12px;
+          font-size: 13px;
+        }
+
+        .notes-layout {
+          flex-direction: column;
+          padding: 6px 8px 8px;
+          gap: 8px;
+        }
+        .notes-side {
+          width: 100%;
+          max-height: 175px;
+        }
+        .note-body {
+          padding: 10px 12px;
+        }
+      }
+
     </style>
   </head>
   <body>
@@ -831,8 +933,7 @@
           <div class="top-stripe"></div>
           <header>
             <div style="position:absolute;top:10px;left:16px;display:flex;align-items:center;gap:8px;">
-            <canvas id="dino-canvas" width="294" height="64" title="Кликни или жми Пробел, чтобы прыгать!" style="border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer;"></canvas>
-
+            <canvas id="dino-canvas" width="294" height="64" title="Кликни или жми Пробел, чтобы прыгать!" style="border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer;touch-action:manipulation;"></canvas>
             </div>
             <div class="header-actions">
 
