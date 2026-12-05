@@ -657,15 +657,76 @@
 
       function openAppDB() {
         return new Promise((resolve, reject) => {
-          const req = indexedDB.open("polka-notes", 2);
+          const req = indexedDB.open("polka-notes", 3);
           req.onupgradeneeded = () => {
             const db = req.result;
             if (!db.objectStoreNames.contains("notes")) db.createObjectStore("notes", { keyPath: "id" });
             if (!db.objectStoreNames.contains("fs_handles")) db.createObjectStore("fs_handles");
+            if (!db.objectStoreNames.contains("backups")) db.createObjectStore("backups", { keyPath: "id" });
           };
           req.onsuccess = () => resolve(req.result);
           req.onerror = () => reject(req.error);
         });
+      }
+
+      let lastSnapshotTs = 0;
+
+      async function createAutoSnapshot(reason = "Автоснимок", force = false) {
+        const now = Date.now();
+        if (!force && now - lastSnapshotTs < 5 * 60 * 1000) return;
+        lastSnapshotTs = now;
+        try {
+          const db = await openAppDB();
+          const tx = db.transaction("backups", "readwrite");
+          const store = tx.objectStore("backups");
+          const snap = {
+            id: "snap_" + now,
+            ts: now,
+            reason,
+            notesCount: state.notes.length,
+            payload: JSON.parse(JSON.stringify({
+              journal: state.journal,
+              settings: state.settings,
+              notes: state.notes
+            }))
+          };
+          store.put(snap);
+          const allReq = store.getAll();
+          allReq.onsuccess = () => {
+            const list = (allReq.result || []).sort((a, b) => b.ts - a.ts);
+            list.slice(25).forEach((old) => store.delete(old.id));
+          };
+          tx.oncomplete = () => db.close();
+        } catch {}
+      }
+
+      async function listAutoSnapshots() {
+        try {
+          const db = await openAppDB();
+          return new Promise((res) => {
+            const r = db.transaction("backups", "readonly").objectStore("backups").getAll();
+            r.onsuccess = () => { db.close(); res((r.result || []).sort((a, b) => b.ts - a.ts)); };
+            r.onerror = () => { db.close(); res([]); };
+          });
+        } catch { return []; }
+      }
+
+      async function restoreSnapshot(snapId) {
+        const list = await listAutoSnapshots();
+        const snap = list.find((x) => x.id === snapId);
+        if (!snap) return toast("Снимок не найден");
+        await createAutoSnapshot("Перед откатом", true);
+        const d = snap.payload;
+        if (d.journal?.sheets) state.journal = d.journal;
+        if (d.settings) { state.settings = { ...state.settings, ...d.settings }; applyTheme(state.settings); }
+        if (Array.isArray(d.notes)) {
+          state.notes = d.notes;
+          for (const n of d.notes) await dbNotePut(n);
+          state.activeNoteId = d.notes[0]?.id || null;
+        }
+        persistAll();
+        render();
+        toast("База восстановлена из снимка");
       }
 
       async function dbNotesAll() {
@@ -787,11 +848,13 @@
       }
 
       function persistAll() {
+        purgeExpiredTrash();
         const now = Date.now();
         localStorage.setItem("opus-updated-at", String(now));
         localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
         localStorage.setItem("polka-settings-v1", JSON.stringify(state.settings));
         localStorage.setItem("polka-mode", state.mode);
+        createAutoSnapshot("Автосохранение", false);
 
         const gCfg = getGistCfg();
         if (gCfg.token && gCfg.id) {
@@ -998,6 +1061,45 @@
         } catch {}
       }
 
+      function mergeItemsById(localArr = [], remoteArr = []) {
+        const map = new Map();
+        localArr.forEach((item) => { if (item?.id) map.set(item.id, item); });
+        remoteArr.forEach((rItem) => {
+          if (!rItem?.id) return;
+          const lItem = map.get(rItem.id);
+          if (!lItem || Number(rItem.updatedAt || 0) >= Number(lItem.updatedAt || 0)) {
+            map.set(rItem.id, rItem);
+          }
+        });
+        return Array.from(map.values());
+      }
+            function showSyncConflictModal({ localRows, remoteRows, localNotes, remoteNotes }) {
+        if (document.getElementById("opus-sync-conflict")) return;
+        const wrap = document.createElement("div");
+        wrap.id = "opus-sync-conflict";
+        wrap.className = "modal-bg";
+        wrap.style.zIndex = "99999";
+        wrap.style.alignItems = "center";
+        wrap.innerHTML = `
+          <div class="modal-card" style="max-width:460px;display:flex;flex-direction:column;gap:12px;">
+            <h2 style="font-size:16px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;">Расхождение баз при синхронизации</h2>
+            <p style="font-size:13px;line-height:1.45;color:var(--muted);">
+              Локальная база и облако GitHub Gist заметно отличаются. Выберите, как поступить (перед любым действием сохранится автоснимок):
+            </p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-radius:6px;background:var(--bg);border:1px solid var(--line);font-size:12px;">
+              <div><div style="color:var(--muted);">На этом устройстве</div><strong>${localRows} тайтлов · ${localNotes} зам.</strong></div>
+              <div><div style="color:var(--muted);">В облаке (Gist)</div><strong>${remoteRows} тайтлов · ${remoteNotes} зам.</strong></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              <button class="btn primary" style="height:36px;justify-content:center;" onclick="document.getElementById('opus-sync-conflict')?.remove();pullFromGist(true);">Объединить оба варианта (безопасно)</button>
+              <button class="btn" style="height:34px;justify-content:center;" onclick="document.getElementById('opus-sync-conflict')?.remove();createAutoSnapshot('Перед перезаписью облака',true).then(()=>{localStorage.setItem('opus-updated-at',String(Date.now()));pushToGist();toast('Локальная база отправлена в облако');});">Оставить локальную и залить в облако</button>
+              <button class="btn" style="height:32px;justify-content:center;border-color:transparent;" onclick="document.getElementById('opus-sync-conflict')?.remove();">Решить позже</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(wrap);
+      }
+
       async function pullFromGist(manual = false) {
         const { token, id } = getGistCfg();
         if (!token || !id) return;
@@ -1022,14 +1124,31 @@
           const localTs = Number(localStorage.getItem("opus-updated-at") || 0);
 
           if (!manual && remoteTs <= localTs) return;
+          const countRows = (sh) => Object.values(sh || {}).reduce((acc, arr) => acc + (arr?.length || 0), 0);
+          const localRows = countRows(state.journal.sheets);
+          const remoteRows = countRows(data.journal?.sheets);
+          const localNotes = state.notes.length;
+          const remoteNotes = Array.isArray(data.notes) ? data.notes.length : 0;
+          const hasBigDiff = Math.abs(localRows - remoteRows) >= 2 || Math.abs(localNotes - remoteNotes) >= 1;
+
+          if (!manual && localTs > 0 && hasBigDiff) {
+            showSyncConflictModal({ localRows, remoteRows, localNotes, remoteNotes });
+            return;
+          }
+
+          await createAutoSnapshot("Перед синхронизацией с облаком", true);
 
           if (data.journal?.sheets) {
+            const mergedSheets = { ...state.journal.sheets };
+            for (const shKey of Object.keys(data.journal.sheets)) {
+              mergedSheets[shKey] = mergeItemsById(state.journal.sheets[shKey] || [], data.journal.sheets[shKey] || []);
+            }
             state.journal = {
               active: state.journal.active || data.journal.active || "games",
-              colWidths: data.journal.colWidths || {},
-              rowHeights: data.journal.rowHeights || {},
-              layouts: data.journal.layouts || {},
-              sheets: data.journal.sheets
+              colWidths: { ...(data.journal.colWidths || {}), ...(state.journal.colWidths || {}) },
+              rowHeights: { ...(data.journal.rowHeights || {}), ...(state.journal.rowHeights || {}) },
+              layouts: Object.keys(state.journal.layouts || {}).length ? state.journal.layouts : (data.journal.layouts || {}),
+              sheets: mergedSheets
             };
           }
           if (data.settings) {
@@ -1037,18 +1156,19 @@
             applyTheme(state.settings);
           }
           if (Array.isArray(data.notes)) {
-            state.notes = data.notes;
-            for (const n of data.notes) await dbNotePut(n);
+            const mergedNotes = mergeItemsById(state.notes, data.notes).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            state.notes = mergedNotes;
+            for (const n of mergedNotes) await dbNotePut(n);
             if (!state.notes.some((n) => n.id === state.activeNoteId)) {
               state.activeNoteId = state.notes[0]?.id || null;
             }
           }
 
-          localStorage.setItem("opus-updated-at", String(remoteTs || Date.now()));
+          localStorage.setItem("opus-updated-at", String(Math.max(remoteTs, localTs, Date.now())));
           localStorage.setItem("polka-journal-v1", JSON.stringify({ version: 1, ...state.journal }));
           localStorage.setItem("polka-settings-v1", JSON.stringify(state.settings));
           render();
-          toast(manual ? "База загружена из облака" : "Синхронизировано с облаком");
+          toast(manual ? "Объединено с облаком (сделан автоснимок)" : "Синхронизировано с облаком");
         } catch {
           if (manual) toast("Не удалось связаться с облаком");
         }
@@ -1063,7 +1183,10 @@
 
         if (id) {
           localStorage.setItem("opus-gist-id", id);
-          await pullFromGist(true);
+          await createAutoSnapshot("Перед отправкой в облако", true);
+          localStorage.setItem("opus-updated-at", String(Date.now()));
+          await pushToGist();
+          toast("Локальная база отправлена в облако");
           openSettingsModal();
           return;
         }
@@ -1143,6 +1266,37 @@
       }
 
       window.addEventListener("focus", () => { syncFromDiskIfChanged(); pullFromGist(false); });
+            function flushPendingSaves() {
+        if (gistTimer) {
+          clearTimeout(gistTimer);
+          gistTimer = null;
+          const { token, id } = getGistCfg();
+          if (token && id) {
+            const content = JSON.stringify({
+              app: "OPUS",
+              version: 2,
+              updatedAt: Number(localStorage.getItem("opus-updated-at") || Date.now()),
+              journal: state.journal,
+              settings: state.settings,
+              notes: state.notes
+            }, null, 2);
+            try {
+              fetch(getGistEndpoint(id), {
+                method: "PATCH",
+                keepalive: true,
+                headers: {
+                  Authorization: "Bearer " + token,
+                  Accept: "application/vnd.github+json",
+                  "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ files: { "OPUS-data.json": { content } } })
+              });
+            } catch {}
+          }
+        }
+      }
+      window.addEventListener("pagehide", flushPendingSaves);
+      window.addEventListener("beforeunload", flushPendingSaves);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") { syncFromDiskIfChanged(); pullFromGist(false); }
       });
@@ -1162,7 +1316,7 @@
 
       function getVisibleRows() {
         const s = state.journal.active;
-        const rows = state.journal.sheets[s] || [];
+        let rows = [...(state.journal.sheets[s] || [])].filter((r) => !r.deletedAt);
         const q = state.search.trim().toLowerCase();
         const filtered = rows.filter((r) => {
           if (state.filter === "open" && !["queue", "now", "paused"].includes(r.status)) return false;
@@ -1419,10 +1573,11 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
       }
 
       function renderNotesView() {
-        const tagSet = new Set();
-        const rx = /(^|\s)#([а-яёa-z0-9_-]{2,25})/gi;
-        state.notes.forEach((n) => {
-          const txt = `${n.title || ""} ${(n.html || "").replace(/<[^>]+>/g, " ")}`;
+        const visibleNotes = state.notes.filter((n) => !n.deletedAt);
+        const active = visibleNotes.find((n) => n.id === state.activeNoteId) || visibleNotes[0] || null;
+        if (active && state.activeNoteId !== active.id) state.activeNoteId = active.id;
+        const q = state.noteSearch.trim().toLowerCase();
+        const filtered = visibleNotes.filter((n) => {
           let m;
           while ((m = rx.exec(txt)) !== null) tagSet.add("#" + m[2].toLowerCase());
         });
@@ -1465,6 +1620,7 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
                   <button class="btn" style="height:30px;padding:0 9px;" onmousedown="event.preventDefault()" onclick="fmtNote('formatBlock','<h2>')">H2</button>
                   <button class="btn" style="height:30px;padding:0 9px;" onmousedown="event.preventDefault()" onclick="fmtNote('insertUnorderedList')">• Список</button>
                   <button class="btn" style="height:30px;padding:0 9px;" onclick="document.getElementById('note-img-in').click()">🖼 Фото</button>
+                  <button class="btn" style="height:32px;padding:0 10px;font-size:12px;" title="История изменений этой заметки" onclick="openNoteHistoryModal()">↺ История${active.history?.length ? ` (${active.history.length})` : ""}</button>
                   <button class="btn" style="height:30px;padding:0 9px;margin-left:auto;color:#fda4af;" onclick="delCurrentNote()">Удалить</button>
                   <input id="note-img-in" type="file" accept="image/*" style="display:none;" onchange="insertNoteImg(this.files)" />
                 </div>
@@ -1686,12 +1842,16 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
 
       function delRow(rowId) {
         const s = state.journal.active;
-        state.journal.sheets[s] = state.journal.sheets[s].filter((r) => r.id !== rowId);
+        const row = (state.journal.sheets[s] || []).find((r) => r.id === rowId);
+        if (!row) return;
+        row.deletedAt = Date.now();
+        row.updatedAt = Date.now();
         if (state.sel?.rowId === rowId) state.sel = null;
         persistAll();
-        toast("Строка удалена");
+        toast("Строка перемещена в корзину");
         render();
       }
+
 
             let draggedColKey = null;
 
@@ -1881,13 +2041,133 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
       function toggleNoteTag(t) { state.noteTag = state.noteTag === t ? null : t; render(); }
       function fmtNote(cmd, val = null) { document.execCommand(cmd, false, val); updateNoteBody(document.getElementById("note-editor")?.innerHTML || ""); }
       function updateNoteTitle(v) { const n = state.notes.find((x) => x.id === state.activeNoteId); if (n) { n.title = v; n.updatedAt = Date.now(); dbNotePut(n); persistAll(); } }
-      function updateNoteBody(v) { const n = state.notes.find((x) => x.id === state.activeNoteId); if (n) { n.html = v; n.updatedAt = Date.now(); dbNotePut(n); persistAll(); } }
+      let lastNoteHistTs = 0;
+
+      function pushNoteRevision(n, prevHtml) {
+        if (!prevHtml || prevHtml === n.html) return;
+        const now = Date.now();
+        if (now - lastNoteHistTs < 30000 && Math.abs(prevHtml.length - n.html.length) < 40) return;
+        lastNoteHistTs = now;
+        if (!Array.isArray(n.history)) n.history = [];
+        n.history.unshift({ ts: now, html: prevHtml });
+        if (n.history.length > 10) n.history.length = 10;
+      }
+
+      function updateNoteBody(v) {
+        const n = state.notes.find((x) => x.id === state.activeNoteId);
+        if (!n) return;
+        pushNoteRevision(n, n.html);
+        n.html = v;
+        n.updatedAt = Date.now();
+        dbNotePut(n);
+        persistAll();
+      }
+
+      function openNoteHistoryModal() {
+        const n = state.notes.find((x) => x.id === state.activeNoteId);
+        if (!n) return;
+        const hist = Array.isArray(n.history) ? n.history : [];
+        closePortals();
+        const bg = document.createElement("div");
+        bg.className = "modal-bg";
+        bg.style.zIndex = "99999";
+        bg.onmousedown = () => bg.remove();
+        const itemsHtml = hist.length
+          ? hist.map((h, idx) => {
+              const d = new Date(h.ts);
+              const tStr = d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+              const preview = (h.html || "").replace(/<[^>]+>/g, " ").trim().slice(0, 110) || "(пусто)";
+              return `<div style="padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:12px;font-weight:600;">${tStr}</div>
+                  <div class="truncate" style="font-size:11px;color:var(--muted);">${esc(preview)}</div>
+                </div>
+                <button class="btn primary" style="height:28px;padding:0 10px;font-size:11px;flex-shrink:0;" onclick="restoreNoteRevision(${idx})">Вернуть</button>
+              </div>`;
+            }).join("")
+          : `<p style="font-size:13px;color:var(--muted);text-align:center;padding:12px;">История этой заметки пока пуста. Версии сохраняются автоматически при редактировании.</p>`;
+
+        bg.innerHTML = `
+          <div class="modal-card" style="max-width:520px;" onmousedown="event.stopPropagation()">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <h3 style="font-size:15px;font-weight:700;">История версий заметки</h3>
+              <button class="btn" style="height:30px;" onclick="closePortals()">Закрыть</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto;">${itemsHtml}</div>
+          </div>
+        `;
+        document.body.appendChild(bg);
+      }
+
+      function restoreNoteRevision(idx) {
+        const n = state.notes.find((x) => x.id === state.activeNoteId);
+        if (!n || !n.history?.[idx]) return;
+        const target = n.history[idx].html;
+        pushNoteRevision(n, n.html);
+        n.html = target;
+        n.updatedAt = Date.now();
+        dbNotePut(n);
+        persistAll();
+        closePortals();
+        render();
+        toast("Текст заметки восстановлен");
+      }
+
       async function delCurrentNote() {
         if (!state.activeNoteId) return;
-        await dbNoteDel(state.activeNoteId);
-        state.notes = state.notes.filter((n) => n.id !== state.activeNoteId);
-        state.activeNoteId = state.notes[0]?.id || null;
-        persistAll(); toast("Заметка удалена"); render();
+        const note = state.notes.find((n) => n.id === state.activeNoteId);
+        if (!note) return;
+        note.deletedAt = Date.now();
+        note.updatedAt = Date.now();
+        await dbNotePut(note);
+        const alive = state.notes.filter((n) => !n.deletedAt);
+        state.activeNoteId = alive[0]?.id || null;
+        persistAll();
+        toast("Заметка перемещена в корзину");
+        render();
+      }
+
+      async function restoreFromTrash(kind, id, sheetKey = "") {
+        if (kind === "note") {
+          const n = state.notes.find((x) => x.id === id);
+          if (n) {
+            delete n.deletedAt;
+            n.updatedAt = Date.now();
+            await dbNotePut(n);
+            state.activeNoteId = n.id;
+          }
+        } else {
+          const r = (state.journal.sheets[sheetKey] || []).find((x) => x.id === id);
+          if (r) {
+            delete r.deletedAt;
+            r.updatedAt = Date.now();
+          }
+        }
+        persistAll();
+        render();
+        toast("Восстановлено из корзины");
+        openSettingsModal();
+      }
+
+      async function emptyTrash() {
+        const keptNotes = state.notes.filter((n) => !n.deletedAt);
+        for (const n of state.notes.filter((x) => x.deletedAt)) await dbNoteDel(n.id);
+        state.notes = keptNotes;
+        SHEETS.forEach((sh) => {
+          state.journal.sheets[sh.id] = (state.journal.sheets[sh.id] || []).filter((r) => !r.deletedAt);
+        });
+        persistAll();
+        render();
+        toast("Корзина очищена");
+        openSettingsModal();
+      }
+
+      function purgeExpiredTrash() {
+        const limit = Date.now() - 14 * 24 * 60 * 60 * 1000;
+        state.notes = state.notes.filter((n) => !n.deletedAt || n.deletedAt > limit);
+        SHEETS.forEach((sh) => {
+          state.journal.sheets[sh.id] = (state.journal.sheets[sh.id] || []).filter((r) => !r.deletedAt || r.deletedAt > limit);
+        });
       }
       function appendImageFileToNote(file) {
         if (!file || !file.type.startsWith("image/")) return;
@@ -2090,7 +2370,7 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
         }
       });
 
-      function openSettingsModal() {
+    async function openSettingsModal() {
         closePortals();
         const bg = document.createElement("div");
         bg.className = "modal-bg";
@@ -2106,6 +2386,31 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
             else if (sh.id === "films" && r.status === "done") totSpent += (parseNum(r.fields.minutes) || 0) / 60;
           });
         });
+
+                const snaps = await listAutoSnapshots();
+        const snapsHtml = snaps.length
+          ? snaps.map((sn) => {
+              const d = new Date(sn.ts);
+              const tStr = d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+              return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px;">
+                <div><strong>${tStr}</strong> · ${esc(sn.reason)} <span style="color:var(--muted);">(${sn.notesCount} зам.)</span></div>
+                <button class="btn" style="height:26px;padding:0 8px;font-size:11px;" onclick="restoreSnapshot('${sn.id}');closePortals();">Откатить</button>
+              </div>`;
+            }).join("")
+          : `<div style="font-size:12px;color:var(--muted);">Снимки появятся автоматически при правках и синхронизации.</div>`;
+                  const trashItems = [];
+        state.notes.filter((n) => n.deletedAt).forEach((n) => trashItems.push({ kind: "note", id: n.id, label: "Заметка", title: n.title || "Без названия", ts: n.deletedAt }));
+        SHEETS.forEach((sh) => {
+          (state.journal.sheets[sh.id] || []).filter((r) => r.deletedAt).forEach((r) => trashItems.push({ kind: "row", sheet: sh.id, id: r.id, label: sh.label, title: r.title || "Без названия", ts: r.deletedAt }));
+        });
+        trashItems.sort((a, b) => b.ts - a.ts);
+        const trashHtml = trashItems.length
+          ? trashItems.map((it) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px;">
+              <div class="truncate" style="max-width:72%;"><strong>${esc(it.title)}</strong> <span style="color:var(--muted);">· ${it.label}</span></div>
+              <button class="btn" style="height:26px;padding:0 8px;font-size:11px;" onclick="restoreFromTrash('${it.kind}','${it.id}','${it.sheet || ""}')">Вернуть</button>
+            </div>`).join("")
+          : `<div style="font-size:12px;color:var(--muted);">Корзина пуста. Удалённые элементы хранятся здесь 14 дней.</div>`;
+
 
         bg.innerHTML = `
           <div class="modal-card" onmousedown="event.stopPropagation()">
@@ -2143,9 +2448,21 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
                 <input id="gist-id-in" class="input-box" style="height:32px;font-size:12px;" value="${esc(getGistCfg().id)}" placeholder="Gist ID (оставьте пустым при первом создании)" />
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn primary" style="height:32px;font-size:12px;" onclick="connectGistCloud()">${getGistCfg().id ? "Синхронизировать" : "Создать / Подключить"}</button>
+                <button class="btn primary" style="height:32px;font-size:12px;" onclick="connectGistCloud()">${getGistCfg().id ? "Отправить в облако" : "Создать / Подключить"}</button>
                 ${getGistCfg().id ? `<button class="btn" style="height:32px;font-size:12px;" onclick="pullFromGist(true)">Скачать из облака</button><button class="btn" style="height:32px;font-size:12px;" onclick="disconnectGistCloud()">Отключить</button>` : ""}
+            <div style="padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:13px;font-weight:600;">Автобэкапы в браузере (последние ${snaps.length}/25)</span>
+                <button class="btn" style="height:26px;padding:0 8px;font-size:11px;" onclick="createAutoSnapshot('Ручной снимок',true).then(openSettingsModal);">+ Сделать снимок</button>
               </div>
+              <div style="display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto;">${snapsHtml}</div>
+            </div>
+            <div style="padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:13px;font-weight:600;">Корзина (${trashItems.length})</span>
+                ${trashItems.length ? `<button class="btn" style="height:26px;padding:0 8px;font-size:11px;" onclick="emptyTrash()">Очистить всё</button>` : ""}
+              </div>
+              <div style="display:flex;flex-direction:column;gap:5px;max-height:130px;overflow:auto;">${trashHtml}</div>
             </div>
 
             <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Позиция блока статистики</div>
@@ -2221,6 +2538,7 @@ const suf = val && unitLabel && c.key !== "minutes" ? ` <span style="font-size:1
           } catch { state.fsStatus = "needs_permission"; }
         }
         render();
+        await createAutoSnapshot("Старт сессии", false);
         await pullFromGist(false);
         showWelcomeStorageModal();
       })();
